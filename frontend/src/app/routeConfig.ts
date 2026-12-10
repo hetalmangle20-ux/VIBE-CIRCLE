@@ -1,0 +1,18 @@
+export const ROUTES = {
+  HOME: '/',
+  EXPLORE: '/explore',
+  SEARCH: '/search',
+  REELS: '/reels',
+  MESSAGES: '/messages',
+  NOTIFICATIONS: '/notifications',
+  CREATE: '/create',
+  PROFILE: '/profile',
+  PROFILE_USERNAME: '/profile/:username',
+  DASHBOARD: '/dashboard',
+  SETTINGS: '/settings',
+  LOGIN: '/login',
+  REGISTER: '/register',
+  FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
+  VERIFY_EMAIL: '/verify-email',
+} as const

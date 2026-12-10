@@ -1,0 +1,36 @@
+.vc-gradient-text {
+  background: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.vc-gradient-bg {
+  background: var(--gradient-brand);
+}
+
+.vc-story-ring {
+  background: var(--gradient-story);
+}
+
+.vc-glass {
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.vc-scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.vc-scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.vc-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
