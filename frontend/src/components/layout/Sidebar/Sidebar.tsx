@@ -9,17 +9,17 @@ import {
   PlusSquare,
   Search,
   Settings,
-  Sparkles,
   User,
 } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import logoIcon from '../../../assets/images/vibe-circle-icon-128.png'
 import { useAuth } from '../../../context/AuthContext'
 import { useUI } from '../../../context/UIContext'
 import { Avatar } from '../../ui/Avatar'
-import { Button } from '../../ui/Button'
 
 interface SidebarProps {
   onNavigate?: () => void
+  collapsible?: boolean
   unreadNotifications?: number
   unreadMessages?: number
 }
@@ -39,6 +39,7 @@ const NAV_ITEMS = [
 
 export function Sidebar({
   onNavigate,
+  collapsible = false,
   unreadNotifications = 3,
   unreadMessages = 2,
 }: SidebarProps) {
@@ -53,19 +54,25 @@ export function Sidebar({
     navigate('/login')
   }
 
+  const labelRevealClass = collapsible
+    ? 'opacity-0 w-0 overflow-hidden group-hover/sidebar:opacity-100 group-hover/sidebar:w-auto transition-opacity duration-150 whitespace-nowrap'
+    : 'whitespace-nowrap'
+
   return (
-    <aside className="flex h-full flex-col justify-between bg-[var(--bg-secondary)] px-3 py-5">
+    <aside className="flex h-full flex-col justify-between bg-[var(--bg-secondary)] px-3 py-5 overflow-hidden">
       <div className="space-y-6">
         {/* Brand */}
         <NavLink
           to="/"
           onClick={onNavigate}
-          className="flex items-center gap-2.5 px-3 group"
+          className="flex items-center gap-3 px-2"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl vc-gradient-bg text-white shadow-[var(--shadow-glow)]">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div>
+          <img
+            src={logoIcon}
+            alt="VIBE-CIRCLE"
+            className="h-10 w-10 shrink-0 rounded-xl object-cover"
+          />
+          <div className={labelRevealClass}>
             <span className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">
               VIBE<span className="vc-gradient-text">CIRCLE</span>
             </span>
@@ -76,7 +83,7 @@ export function Sidebar({
         </NavLink>
 
         {/* Nav Links */}
-        <nav aria-label="Main navigation" className="space-y-1">
+        <nav aria-label="Main navigation" className="space-y-1.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon
             const badge =
@@ -92,25 +99,38 @@ export function Sidebar({
                 to={item.to}
                 end={item.end}
                 onClick={onNavigate}
+                title={item.label}
                 className={({ isActive }) =>
                   [
-                    'flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150',
+                    'relative flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150',
                     isActive
-                      ? 'bg-[var(--accent-violet-soft)] text-[var(--text-primary)] border border-[var(--accent-violet)]/30 shadow-xs'
+                      ? 'bg-[var(--accent-violet-soft)] text-[var(--text-primary)] border border-[var(--accent-violet)]/30'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border border-transparent',
                   ].join(' ')
                 }
               >
                 {({ isActive }) => (
                   <>
-                    <span className="flex items-center gap-3">
-                      <Icon
-                        className={`h-5 w-5 ${isActive ? 'text-[var(--accent-secondary)]' : ''}`}
-                      />
-                      <span>{item.label}</span>
+                    <span className="flex items-center gap-3.5 min-w-0">
+                      <span className="relative shrink-0">
+                        <Icon
+                          className={`h-6 w-6 ${isActive ? 'text-[var(--accent-secondary)]' : ''}`}
+                        />
+                        {badge > 0 && collapsible && (
+                          <span className="absolute -top-1 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-pink)] px-1 text-[9px] font-bold text-white leading-none group-hover/sidebar:hidden">
+                            {badge}
+                          </span>
+                        )}
+                      </span>
+                      <span className={labelRevealClass}>{item.label}</span>
                     </span>
                     {badge > 0 && (
-                      <span className="rounded-full bg-[var(--accent-pink)] px-1.5 py-0.5 text-[10px] font-semibold text-white leading-none">
+                      <span
+                        className={[
+                          'rounded-full bg-[var(--accent-pink)] px-1.5 py-0.5 text-[10px] font-semibold text-white leading-none shrink-0',
+                          collapsible ? 'hidden group-hover/sidebar:inline-flex' : 'inline-flex',
+                        ].join(' ')}
+                      >
                         {badge}
                       </span>
                     )}
@@ -120,20 +140,6 @@ export function Sidebar({
             )
           })}
         </nav>
-
-        <div className="px-1">
-          <Button
-            variant="gradient"
-            fullWidth
-            onClick={() => {
-              onNavigate?.()
-              navigate('/create')
-            }}
-            leftIcon={<PlusSquare className="h-4 w-4" />}
-          >
-            New Post
-          </Button>
-        </div>
       </div>
 
       {/* Bottom User & Logout */}
@@ -142,10 +148,11 @@ export function Sidebar({
           <NavLink
             to="/profile"
             onClick={onNavigate}
-            className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-[var(--bg-hover)] transition-colors"
+            title={user.displayName}
+            className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-[var(--bg-hover)] transition-colors"
           >
             <Avatar src={user.avatar} name={user.displayName} size="sm" status="online" />
-            <div className="min-w-0 flex-1">
+            <div className={`min-w-0 flex-1 ${labelRevealClass}`}>
               <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
                 {user.displayName}
               </p>
@@ -157,10 +164,11 @@ export function Sidebar({
         <button
           type="button"
           onClick={handleLogout}
-          className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10 transition-colors cursor-pointer"
+          title="Logout"
+          className="flex w-full items-center gap-3.5 rounded-xl px-3 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10 transition-colors cursor-pointer"
         >
-          <LogOut className="h-4 w-4" />
-          <span>Logout</span>
+          <LogOut className="h-6 w-6 shrink-0" />
+          <span className={labelRevealClass}>Logout</span>
         </button>
       </div>
     </aside>

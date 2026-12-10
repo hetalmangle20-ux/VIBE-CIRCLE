@@ -1,6 +1,7 @@
-import { Sparkles } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import logoIcon from '../../../assets/images/vibe-circle-icon-128.png'
+import wordmarkDark from '../../../assets/images/vibe-circle-wordmark-dark.png'
 
 interface AuthLayoutProps {
   title: string
@@ -16,13 +17,12 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
         <div className="absolute -top-32 -left-32 h-96 w-96 rounded-full bg-[#7C3AED]/20 blur-3xl pointer-events-none" />
         <div className="absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-[#EC4899]/15 blur-3xl pointer-events-none" />
 
-        <Link to="/" className="relative z-10 inline-flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl vc-gradient-bg text-white shadow-[var(--shadow-glow)]">
-            <Sparkles className="h-5 w-5" />
-          </span>
-          <span className="text-xl font-extrabold tracking-tight">
-            VIBE<span className="vc-gradient-text">CIRCLE</span>
-          </span>
+        <Link to="/" className="relative z-10 inline-flex items-center">
+          <img
+            src={wordmarkDark}
+            alt="VIBE-CIRCLE"
+            className="h-10 w-auto object-contain"
+          />
         </Link>
 
         <div className="relative z-10 space-y-5 max-w-md">
@@ -44,9 +44,11 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
       <div className="flex items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-md space-y-6">
           <div className="lg:hidden flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl vc-gradient-bg text-white">
-              <Sparkles className="h-4 w-4" />
-            </span>
+            <img
+              src={logoIcon}
+              alt="VIBE-CIRCLE"
+              className="h-9 w-9 rounded-xl object-cover"
+            />
             <span className="text-lg font-extrabold tracking-tight">
               VIBE<span className="vc-gradient-text">CIRCLE</span>
             </span>

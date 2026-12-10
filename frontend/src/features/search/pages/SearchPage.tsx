@@ -65,14 +65,16 @@ export function SearchPage() {
   const hasResults = users.length > 0 || posts.length > 0 || hashtags.length > 0
 
   return (
-    <AppLayout title="Search" showRightSidebar>
-      <PageContainer maxWidth="narrow" className="space-y-5">
-        <SearchInput
-          value={query}
-          onChange={handleQueryChange}
-          onSubmitSearch={() => saveRecentSearch(query)}
-          placeholder="Search creators, @handles, posts, or #hashtags..."
-        />
+    <AppLayout title="Search" hideDesktopHeader>
+      <PageContainer maxWidth="wide" className="space-y-5">
+        <div className="mx-auto max-w-md pt-1">
+          <SearchInput
+            value={query}
+            onChange={handleQueryChange}
+            onSubmitSearch={() => saveRecentSearch(query)}
+            placeholder="Search"
+          />
+        </div>
 
         {/* Recent & Trending Searches when input is empty */}
         {!debouncedQuery.trim() && (

@@ -45,7 +45,7 @@ export function Avatar({
       className={[
         'relative rounded-full overflow-hidden bg-[var(--bg-elevated)] flex items-center justify-center font-semibold text-[var(--text-primary)] shrink-0',
         SIZE_MAP[size],
-        storyRing ? 'ring-2 ring-[var(--bg-primary)]' : 'border border-[var(--border-default)]',
+        storyRing ? '' : 'border border-[var(--border-default)]',
       ].join(' ')}
     >
       {imageSrc ? (
@@ -65,11 +65,13 @@ export function Avatar({
   const wrapped = storyRing ? (
     <div
       className={[
-        'p-[2px] rounded-full inline-flex',
+        'p-[3px] rounded-full inline-flex',
         storySeen ? 'bg-[var(--border-default)]' : 'vc-story-ring',
       ].join(' ')}
     >
-      {avatarContent}
+      <div className="p-[2.5px] rounded-full bg-[var(--bg-primary)] inline-flex">
+        {avatarContent}
+      </div>
     </div>
   ) : (
     avatarContent

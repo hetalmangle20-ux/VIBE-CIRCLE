@@ -66,6 +66,126 @@
   animation: heartPop 280ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+@keyframes reelInFromBottom {
+  from {
+    opacity: 0.65;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes reelOutToTop {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0.4;
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes reelInFromTop {
+  from {
+    opacity: 0.65;
+    transform: translateY(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes reelOutToBottom {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0.4;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes storyInFromRight {
+  from {
+    opacity: 0.7;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes storyOutToLeft {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0.5;
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes storyInFromLeft {
+  from {
+    opacity: 0.7;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes storyOutToRight {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0.5;
+    transform: translateX(100%);
+  }
+}
+
+.animate-reel-in-next {
+  animation: reelInFromBottom 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-reel-out-next {
+  animation: reelOutToTop 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-reel-in-prev {
+  animation: reelInFromTop 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-reel-out-prev {
+  animation: reelOutToBottom 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-story-in-next {
+  animation: storyInFromRight 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-story-out-next {
+  animation: storyOutToLeft 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-story-in-prev {
+  animation: storyInFromLeft 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-story-out-prev {
+  animation: storyOutToRight 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,

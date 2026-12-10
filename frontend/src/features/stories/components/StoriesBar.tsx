@@ -2,7 +2,6 @@ import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
-import { Card } from '../../../components/ui/Card'
 import { Input } from '../../../components/ui/Input'
 import { Modal } from '../../../components/ui/Modal'
 import { useAuth } from '../../../context/AuthContext'
@@ -58,21 +57,26 @@ export function StoriesBar() {
 
   return (
     <>
-      <Card padding="sm" className="overflow-hidden">
-        <div className="flex items-center gap-3.5 overflow-x-auto vc-scrollbar-hide py-1 px-1">
+      <div className="py-2">
+        <div className="flex items-center gap-4 sm:gap-5 overflow-x-auto vc-scrollbar-hide py-1 px-1">
           {/* Create Story */}
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
-            className="flex flex-col items-center gap-1.5 shrink-0 w-16 cursor-pointer group"
+            className="flex flex-col items-center gap-2 shrink-0 w-20 cursor-pointer group"
           >
-            <div className="relative">
-              <Avatar src={user?.avatar} name={user?.displayName ?? 'You'} size="lg" />
-              <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full vc-gradient-bg text-white ring-2 ring-[var(--bg-card)]">
+            <div className="relative p-[3px] rounded-full border border-[var(--border-default)]">
+              <Avatar
+                src={user?.avatar}
+                name={user?.displayName ?? 'You'}
+                size="xl"
+                className="[&>div]:!h-[70px] [&>div]:!w-[70px]"
+              />
+              <span className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full vc-gradient-bg text-white ring-2 ring-[var(--bg-primary)]">
                 <Plus className="h-3.5 w-3.5" />
               </span>
             </div>
-            <span className="text-[11px] font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] truncate w-full text-center">
+            <span className="text-xs font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] truncate w-full text-center">
               Your story
             </span>
           </button>
@@ -83,22 +87,23 @@ export function StoriesBar() {
               key={story.id}
               type="button"
               onClick={() => setActiveIndex(idx)}
-              className="flex flex-col items-center gap-1.5 shrink-0 w-16 cursor-pointer group"
+              className="flex flex-col items-center gap-2 shrink-0 w-20 cursor-pointer group"
             >
               <Avatar
                 src={story.user.avatar}
                 name={story.user.displayName}
-                size="lg"
+                size="xl"
                 storyRing
                 storySeen={story.seen}
+                className="[&_img]:!h-[70px] [&_img]:!w-[70px] [&>div>div>div]:!h-[70px] [&>div>div>div]:!w-[70px]"
               />
-              <span className="text-[11px] font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] truncate w-full text-center">
-                {story.user.displayName.split(' ')[0]}
+              <span className="text-xs font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] truncate w-full text-center">
+                {story.user.username}
               </span>
             </button>
           ))}
         </div>
-      </Card>
+      </div>
 
       {activeIndex !== null && (
         <StoryViewer

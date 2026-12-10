@@ -9,17 +9,25 @@ import { Topbar } from '../Topbar'
 export interface AppLayoutProps {
   title: string
   showRightSidebar?: boolean
+  hideDesktopHeader?: boolean
   children: ReactNode
 }
 
-export function AppLayout({ title, showRightSidebar = false, children }: AppLayoutProps) {
+export function AppLayout({
+  title,
+  showRightSidebar = false,
+  hideDesktopHeader = false,
+  children,
+}: AppLayoutProps) {
   const { isMobileDrawerOpen, setMobileDrawerOpen } = useUI()
 
   return (
-    <div className="min-h-dvh flex bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      {/* Desktop Left Sidebar */}
-      <div className="hidden lg:block w-[var(--sidebar-width)] shrink-0 border-r border-[var(--border-default)] sticky top-0 h-dvh overflow-y-auto">
-        <Sidebar />
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      {/* Desktop Left Sidebar Rail (collapsed icon-only, expands on hover without shifting layout) */}
+      <div className="hidden lg:block w-[76px] shrink-0 relative z-40">
+        <div className="fixed left-0 top-0 bottom-0 w-[76px] hover:w-[244px] transition-[width] duration-200 ease-out border-r border-[var(--border-default)] bg-[var(--bg-secondary)] shadow-xl overflow-y-auto vc-scrollbar-hide group/sidebar">
+          <Sidebar collapsible />
+        </div>
       </div>
 
       {/* Mobile Navigation Drawer */}
@@ -31,14 +39,18 @@ export function AppLayout({ title, showRightSidebar = false, children }: AppLayo
         <Sidebar onNavigate={() => setMobileDrawerOpen(false)} />
       </Drawer>
 
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <Topbar title={title} />
-        <div className="flex flex-1 min-w-0 justify-center">
-          <main className="flex-1 min-w-0">{children}</main>
-          {showRightSidebar && <RightSidebar />}
-        </div>
+      {/* Center Content Area - independent scroll, hidden scrollbar */}
+      <div className="flex-1 min-w-0 flex flex-col lg:h-dvh lg:overflow-y-auto vc-scrollbar-hide">
+        <Topbar title={title} mobileOnly={hideDesktopHeader} />
+        <main className="flex-1 min-w-0">{children}</main>
       </div>
+
+      {/* Desktop Right Sidebar - independent scroll, hidden scrollbar */}
+      {showRightSidebar && (
+        <div className="hidden xl:flex w-[380px] shrink-0 h-dvh overflow-y-auto vc-scrollbar-hide justify-center">
+          <RightSidebar />
+        </div>
+      )}
 
       {/* Mobile Bottom Nav */}
       <MobileNavigation />
