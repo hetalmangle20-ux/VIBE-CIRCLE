@@ -1,27 +1,21 @@
-import { Bell, LogOut, Menu, MessageCircle, Plus, Settings, Sparkles, User } from 'lucide-react'
-import { useState } from 'react'
+import { Bell, LogOut, Menu, MessageCircle, Plus, Settings, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import logoIcon from '../../../assets/images/vibe-circle-icon-128.png'
 import { useAuth } from '../../../context/AuthContext'
 import { useUI } from '../../../context/UIContext'
 import { Avatar } from '../../ui/Avatar'
 import { Dropdown, type DropdownItem } from '../../ui/Dropdown'
 import { IconButton } from '../../ui/IconButton'
-import { SearchInput } from '../../ui/SearchInput'
 
 interface TopbarProps {
   title: string
+  mobileOnly?: boolean
 }
 
-export function Topbar({ title }: TopbarProps) {
+export function Topbar({ title, mobileOnly = false }: TopbarProps) {
   const { user, logout } = useAuth()
   const { setMobileDrawerOpen, showToast } = useUI()
-  const [searchQuery, setSearchQuery] = useState('')
   const navigate = useNavigate()
-
-  const handleSearchSubmit = () => {
-    const q = searchQuery.trim()
-    navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search')
-  }
 
   const profileMenuItems: DropdownItem[] = [
     {
@@ -50,7 +44,12 @@ export function Topbar({ title }: TopbarProps) {
   ]
 
   return (
-    <header className="sticky top-0 z-30 h-16 border-b border-[var(--border-default)] vc-glass px-4 sm:px-6 flex items-center justify-between gap-3">
+    <header
+      className={[
+        'sticky top-0 z-30 h-16 shrink-0 border-b border-[var(--border-default)] vc-glass px-4 sm:px-6 items-center justify-between gap-3',
+        mobileOnly ? 'flex lg:hidden' : 'flex',
+      ].join(' ')}
+    >
       <div className="flex items-center gap-3 min-w-0">
         <div className="lg:hidden">
           <IconButton
@@ -60,21 +59,13 @@ export function Topbar({ title }: TopbarProps) {
           />
         </div>
         <Link to="/" className="flex items-center gap-2 lg:hidden">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg vc-gradient-bg text-white">
-            <Sparkles className="h-4 w-4" />
-          </span>
+          <img
+            src={logoIcon}
+            alt="VIBE-CIRCLE"
+            className="h-7 w-7 rounded-lg object-cover"
+          />
         </Link>
         <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] truncate">{title}</h1>
-      </div>
-
-      {/* Global Search (hidden on very small mobile, shown on sm+) */}
-      <div className="hidden sm:block flex-1 max-w-md mx-4">
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          onSubmitSearch={handleSearchSubmit}
-          placeholder="Search VIBE-CIRCLE..."
-        />
       </div>
 
       {/* Right actions */}

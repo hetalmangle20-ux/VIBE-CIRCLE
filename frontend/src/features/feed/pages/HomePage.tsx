@@ -11,7 +11,6 @@ import { Skeleton } from '../../../components/ui/Skeleton'
 import { Tabs, type TabItem } from '../../../components/ui/Tabs'
 import { useAuth } from '../../../context/AuthContext'
 import { StoriesBar } from '../../stories/components/StoriesBar'
-import { PostComposer } from '../components/PostComposer'
 import { useFeed } from '../hooks/useFeed'
 import type { FeedTab } from '../types/feed.types'
 
@@ -27,7 +26,6 @@ export function HomePage() {
     isLoading,
     error,
     reload,
-    createPost,
     toggleLike,
     toggleBookmark,
     addComment,
@@ -47,11 +45,9 @@ export function HomePage() {
   const hasMore = visibleCount < filteredPosts.length
 
   return (
-    <AppLayout title="Home Feed" showRightSidebar>
-      <PageContainer maxWidth="narrow" className="space-y-5">
+    <AppLayout title="Home Feed" showRightSidebar hideDesktopHeader>
+      <PageContainer maxWidth="narrow" className="space-y-4">
         <StoriesBar />
-
-        <PostComposer onPublish={createPost} />
 
         <Tabs
           items={FEED_TABS}

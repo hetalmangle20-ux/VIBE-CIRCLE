@@ -45,22 +45,13 @@
     outline-offset: 2px;
   }
 
-  /* Custom subtle dark scrollbars */
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+  /* Hide scrollbars while preserving scrollability */
+  * {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: var(--border-default);
-    border-radius: var(--radius-pill);
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background: var(--text-muted);
+  *::-webkit-scrollbar {
+    display: none;
   }
 }

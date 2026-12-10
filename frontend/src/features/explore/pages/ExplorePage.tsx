@@ -1,25 +1,22 @@
-import { Flame, Heart, Sparkles } from 'lucide-react'
+import { Heart, Play } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AppLayout } from '../../../components/layout/AppLayout'
 import { PageContainer } from '../../../components/layout/PageContainer'
-import { Hashtag } from '../../../components/shared/Hashtag'
 import { UserCard } from '../../../components/shared/UserCard'
-import { Badge } from '../../../components/ui/Badge'
-import { Card } from '../../../components/ui/Card'
 import { MediaViewer } from '../../../components/ui/MediaViewer'
 import { SearchInput } from '../../../components/ui/SearchInput'
-import { MOCK_USERS, TRENDING_HASHTAGS } from '../../../services/mock/mockData'
+import { MOCK_USERS } from '../../../services/mock/mockData'
 import { formatCompactNumber } from '../../../utils/formatNumber'
 import { MOCK_EXPLORE_ITEMS } from '../data/mockExplore'
 import type { ExploreCategory, ExploreItem } from '../types/explore.types'
 
 const CATEGORIES: { id: ExploreCategory; label: string }[] = [
-  { id: 'all', label: 'All Vibes' },
+  { id: 'all', label: 'All' },
   { id: 'design', label: '3D & Design' },
   { id: 'music', label: 'Music' },
   { id: 'photography', label: 'Photography' },
-  { id: 'tech', label: 'Tech & Setups' },
+  { id: 'tech', label: 'Tech' },
   { id: 'culinary', label: 'Culinary' },
 ]
 
@@ -42,38 +39,19 @@ export function ExplorePage() {
   }, [category, query])
 
   return (
-    <AppLayout title="Explore">
-      <PageContainer maxWidth="wide" className="space-y-6">
-        {/* Featured Banner */}
-        <Card
-          padding="lg"
-          className="relative overflow-hidden border-[var(--accent-violet)]/35 bg-gradient-to-r from-[#7C3AED]/20 via-[var(--bg-card)] to-[#EC4899]/15"
-        >
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-2 max-w-xl">
-              <Badge variant="violet">
-                <Sparkles className="h-3 w-3" /> Curated Weekly Spotlight
-              </Badge>
-              <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
-                Discover creators shaping the visual &amp; audio scene
-              </h2>
-              <p className="text-sm text-[var(--text-secondary)]">
-                Browse trending collections, interactive shaders, desk setups, and emerging voices
-                across VIBE-CIRCLE.
-              </p>
-            </div>
-            <div className="w-full md:w-72">
-              <SearchInput
-                value={query}
-                onChange={setQuery}
-                placeholder="Filter explore..."
-              />
-            </div>
-          </div>
-        </Card>
+    <AppLayout title="Explore" hideDesktopHeader>
+      <PageContainer maxWidth="wide" className="space-y-5">
+        {/* Centered Pill Search Bar matching reference */}
+        <div className="mx-auto max-w-md pt-1">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search"
+          />
+        </div>
 
-        {/* Categories */}
-        <div className="flex items-center gap-2 overflow-x-auto vc-scrollbar-hide pb-1">
+        {/* Category Pills */}
+        <div className="flex items-center justify-center gap-2 overflow-x-auto vc-scrollbar-hide pb-1">
           {CATEGORIES.map((cat) => (
             <button
               key={cat.id}
@@ -82,7 +60,7 @@ export function ExplorePage() {
               className={[
                 'rounded-full px-4 py-1.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer border',
                 category === cat.id
-                  ? 'vc-gradient-bg text-white border-transparent shadow-sm'
+                  ? 'bg-[var(--text-primary)] text-[var(--bg-primary)] border-transparent'
                   : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-default)] hover:text-[var(--text-primary)]',
               ].join(' ')}
             >
@@ -91,75 +69,48 @@ export function ExplorePage() {
           ))}
         </div>
 
-        {/* Media Grid */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
-              <Flame className="h-4 w-4 text-[var(--accent-pink)]" />
-              Trending Creations
-            </h3>
-            <span className="text-xs text-[var(--text-muted)]">
-              {filteredItems.length} results
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredItems.map((item) => (
-              <Card
-                key={item.id}
-                padding="none"
-                interactive
-                className="overflow-hidden group"
-              >
-                <button
-                  type="button"
-                  onClick={() => setPreviewItem(item)}
-                  className="relative block w-full aspect-[4/3] overflow-hidden cursor-pointer"
-                >
-                  <img
-                    src={item.imageUrl}
-                    alt={item.title}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent opacity-90" />
-                  <div className="absolute bottom-3 inset-x-3 flex items-end justify-between gap-2 text-left">
-                    <div>
-                      <p className="text-sm font-semibold text-white">{item.title}</p>
-                      <p className="text-xs text-white/75">@{item.authorUsername}</p>
-                    </div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-black/50 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
-                      <Heart className="h-3 w-3 fill-[var(--accent-pink)] text-[var(--accent-pink)]" />
-                      {formatCompactNumber(item.likesCount)}
-                    </span>
-                  </div>
-                </button>
-              </Card>
-            ))}
-          </div>
-        </section>
-
-        {/* Popular Hashtags */}
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">Popular Hashtags</h3>
-          <div className="flex flex-wrap gap-2">
-            {TRENDING_HASHTAGS.map((h) => (
-              <Card key={h.tag} padding="sm" className="inline-flex items-center gap-2">
-                <Hashtag tag={h.tag} />
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  {formatCompactNumber(h.postsCount)}
+        {/* 4-Column Tight-Gap Media Grid matching reference */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
+          {filteredItems.map((item, idx) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setPreviewItem(item)}
+              className="group relative aspect-[3/4] overflow-hidden bg-[var(--bg-card)] cursor-pointer text-left"
+            >
+              <img
+                src={item.imageUrl}
+                alt={item.title}
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                loading="lazy"
+              />
+              {/* Top-right video/reel badge like reference */}
+              {idx % 2 === 0 && (
+                <span className="absolute top-2.5 right-2.5 flex h-6 w-6 items-center justify-center rounded-md bg-black/50 text-white backdrop-blur-xs">
+                  <Play className="h-3.5 w-3.5 fill-white" />
                 </span>
-              </Card>
-            ))}
-          </div>
-        </section>
+              )}
+              {/* Hover Overlay */}
+              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-3">
+                <div />
+                <div className="flex items-center justify-between text-white">
+                  <span className="text-xs font-semibold truncate">@{item.authorUsername}</span>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold">
+                    <Heart className="h-3.5 w-3.5 fill-white" />
+                    {formatCompactNumber(item.likesCount)}
+                  </span>
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
 
-        {/* Creator Recommendations */}
-        <section className="space-y-3">
+        {/* Suggested Creators */}
+        <section className="pt-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-[var(--text-primary)]">Creators to Follow</h3>
             <Link to="/search" className="text-xs text-[var(--accent-secondary)] hover:underline">
-              Find more →
+              Search all →
             </Link>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

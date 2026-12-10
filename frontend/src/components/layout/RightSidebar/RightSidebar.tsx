@@ -1,86 +1,117 @@
-import { Flame, Sparkles, TrendingUp } from 'lucide-react'
+import { MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { MOCK_USERS, TRENDING_HASHTAGS } from '../../../services/mock/mockData'
-import { formatCompactNumber } from '../../../utils/formatNumber'
-import { UserCard } from '../../shared/UserCard'
-import { Badge } from '../../ui/Badge'
-import { Card } from '../../ui/Card'
+import { useAuth } from '../../../context/AuthContext'
+import { MOCK_USERS } from '../../../services/mock/mockData'
+import { Avatar } from '../../ui/Avatar'
+import { AvatarGroup } from '../../ui/AvatarGroup'
+import { FollowButton } from '../../shared/FollowButton'
+import { VerifiedBadge } from '../../shared/VerifiedBadge'
 
 export function RightSidebar() {
-  const suggestedCreators = MOCK_USERS.slice(0, 4)
+  const { user } = useAuth()
+  const suggestedCreators = MOCK_USERS.slice(0, 5)
+  const activeChatAvatars = MOCK_USERS.slice(0, 3).map((u) => ({
+    id: u.id,
+    name: u.displayName,
+    avatar: u.avatar,
+  }))
 
   return (
-    <aside className="hidden xl:flex w-[320px] shrink-0 flex-col gap-5 py-5 pr-5">
-      {/* Suggested Creators */}
-      <Card padding="md" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[var(--accent-secondary)]" />
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Suggested Creators</h2>
-          </div>
-          <Link
-            to="/explore"
-            className="text-xs font-medium text-[var(--accent-secondary)] hover:underline"
-          >
-            See all
-          </Link>
-        </div>
-        <div className="divide-y divide-[var(--border-subtle)]">
-          {suggestedCreators.map((creator) => (
-            <UserCard key={creator.id} user={creator} compact />
-          ))}
-        </div>
-      </Card>
-
-      {/* Trending Hashtags */}
-      <Card padding="md" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-[var(--accent-pink)]" />
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Trending Vibes</h2>
-          </div>
-          <Badge variant="pink">Live</Badge>
-        </div>
-        <div className="space-y-2.5">
-          {TRENDING_HASHTAGS.map((item) => (
-            <Link
-              key={item.tag}
-              to={`/search?q=%23${item.tag}`}
-              className="flex items-center justify-between rounded-xl px-2.5 py-2 hover:bg-[var(--bg-hover)] transition-colors"
-            >
-              <div>
-                <p className="text-sm font-medium text-[var(--text-primary)]">#{item.tag}</p>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  {formatCompactNumber(item.postsCount)} posts
+    <aside className="flex h-full w-full max-w-[330px] flex-col justify-between py-8 px-4">
+      <div className="space-y-6">
+        {/* Current User Switcher Row */}
+        {user && (
+          <div className="flex items-center justify-between gap-3">
+            <Link to="/profile" className="flex items-center gap-3 min-w-0">
+              <Avatar src={user.avatar} name={user.displayName} size="md" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                  {user.username}
                 </p>
+                <p className="truncate text-xs text-[var(--text-muted)]">{user.displayName}</p>
               </div>
-              <Badge variant="violet">{item.growth}</Badge>
             </Link>
-          ))}
-        </div>
-      </Card>
+            <Link
+              to="/login"
+              className="text-xs font-semibold text-[var(--accent-secondary)] hover:text-[var(--text-primary)] transition-colors shrink-0"
+            >
+              Switch
+            </Link>
+          </div>
+        )}
 
-      {/* Community Highlight */}
-      <Card
-        padding="md"
-        className="bg-gradient-to-br from-[#7C3AED]/15 via-[var(--bg-card)] to-[#EC4899]/10 border-[var(--accent-violet)]/30"
-      >
-        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent-secondary)]">
-          <Flame className="h-4 w-4 text-[var(--accent-pink)]" />
-          <span>Creator Spotlight</span>
+        {/* Suggested for you */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold text-[var(--text-secondary)]">Suggested for you</h2>
+            <Link
+              to="/explore"
+              className="text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent-secondary)] transition-colors"
+            >
+              See all
+            </Link>
+          </div>
+
+          <div className="space-y-3">
+            {suggestedCreators.map((creator) => (
+              <div key={creator.id} className="flex items-center justify-between gap-3">
+                <Link
+                  to={`/profile/${creator.username}`}
+                  className="flex items-center gap-3 min-w-0"
+                >
+                  <Avatar
+                    src={creator.avatar}
+                    name={creator.displayName}
+                    size="sm"
+                    status={creator.isOnline ? 'online' : undefined}
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1">
+                      <span className="truncate text-xs font-semibold text-[var(--text-primary)] hover:underline">
+                        {creator.username}
+                      </span>
+                      {creator.verified && <VerifiedBadge />}
+                    </div>
+                    <p className="truncate text-[11px] text-[var(--text-muted)]">
+                      {creator.role ?? 'Suggested for you'}
+                    </p>
+                  </div>
+                </Link>
+                <FollowButton userId={creator.id} displayName={creator.displayName} size="sm" />
+              </div>
+            ))}
+          </div>
         </div>
-        <p className="mt-2 text-xs text-[var(--text-secondary)] leading-relaxed">
-          Weekly Visual Challenge is open! Tag your shots with{' '}
-          <span className="text-[var(--text-primary)] font-medium">#vibecircle</span> to be
-          featured in Explore.
-        </p>
+
+        {/* Footer links */}
+        <div className="pt-2 space-y-2 text-[11px] text-[var(--text-muted)] leading-relaxed">
+          <p className="flex flex-wrap gap-x-1.5 gap-y-0.5">
+            <Link to="/explore" className="hover:underline">About</Link> ·
+            <Link to="/settings" className="hover:underline">Help</Link> ·
+            <Link to="/dashboard" className="hover:underline">Creator Studio</Link> ·
+            <Link to="/settings" className="hover:underline">Privacy</Link> ·
+            <Link to="/settings" className="hover:underline">Terms</Link>
+          </p>
+          <p className="uppercase tracking-wider text-[10px]">© 2026 VIBE-CIRCLE</p>
+        </div>
+      </div>
+
+      {/* Floating Messages Pill */}
+      <div className="pt-6 flex justify-end">
         <Link
-          to="/create"
-          className="mt-3 inline-flex text-xs font-semibold text-[var(--accent-secondary)] hover:underline"
+          to="/messages"
+          className="inline-flex items-center gap-3 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] px-4 py-2.5 shadow-[var(--shadow-dropdown)] hover:border-[var(--accent-violet)]/50 transition-all"
         >
-          Submit entry →
+          <div className="relative">
+            <MessageCircle className="h-5 w-5 text-[var(--text-primary)]" />
+            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-pink)] px-1 text-[10px] font-bold text-white">
+              2
+            </span>
+          </div>
+          <span className="text-sm font-semibold text-[var(--text-primary)]">Messages</span>
+          <AvatarGroup users={activeChatAvatars} max={3} size="xs" />
         </Link>
-      </Card>
+      </div>
     </aside>
   )
 }
