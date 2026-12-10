@@ -1,0 +1,187 @@
+import { Copy, Flag, MapPin, MoreHorizontal, Trash2, UserPlus } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../../../context/AuthContext'
+import { useUI } from '../../../context/UIContext'
+import { formatRelativeTime } from '../../../utils/formatDate'
+import { Avatar } from '../../ui/Avatar'
+import { Card } from '../../ui/Card'
+import { Dropdown, type DropdownItem } from '../../ui/Dropdown'
+import { IconButton } from '../../ui/IconButton'
+import { CommentSection } from '../CommentSection'
+import { Hashtag } from '../Hashtag'
+import { PostActions } from '../PostActions'
+import { PostMedia } from '../PostMedia'
+import { VerifiedBadge } from '../VerifiedBadge'
+import type { PostCardProps } from './PostCard.types'
+
+export function PostCard({
+  post,
+  onToggleLike,
+  onToggleBookmark,
+  onAddComment,
+  onDeletePost,
+}: PostCardProps) {
+  const { user, toggleFollow, isFollowing } = useAuth()
+  const { showToast } = useUI()
+  const [showComments, setShowComments] = useState(false)
+
+  const isOwnPost = user?.id === post.author.id
+
+  const menuItems: DropdownItem[] = [
+    {
+      id: 'copy',
+      label: 'Copy post link',
+      icon: <Copy className="h-3.5 w-3.5" />,
+      onClick: () => {
+        navigator.clipboard?.writeText(`${window.location.origin}/?post=${post.id}`).catch(() => {})
+        showToast('Post link copied', { variant: 'success' })
+      },
+    },
+    ...(!isOwnPost
+      ? [
+          {
+            id: 'follow',
+            label: isFollowing(post.author.id)
+              ? `Unfollow @${post.author.username}`
+              : `Follow @${post.author.username}`,
+            icon: <UserPlus className="h-3.5 w-3.5" />,
+            onClick: () => {
+              const nowFollowing = toggleFollow(post.author.id)
+              showToast(
+                nowFollowing
+                  ? `Following ${post.author.displayName}`
+                  : `Unfollowed ${post.author.displayName}`,
+                { variant: 'info' },
+              )
+            },
+          },
+          {
+            id: 'report',
+            label: 'Report post',
+            icon: <Flag className="h-3.5 w-3.5" />,
+            danger: true,
+            onClick: () => showToast('Report submitted for review', { variant: 'warning' }),
+          },
+        ]
+      : []),
+    ...(isOwnPost && onDeletePost
+      ? [
+          {
+            id: 'delete',
+            label: 'Delete post',
+            icon: <Trash2 className="h-3.5 w-3.5" />,
+            danger: true,
+            onClick: () => onDeletePost(post.id),
+          },
+        ]
+      : []),
+  ]
+
+  const handleShare = () => {
+    navigator.clipboard?.writeText(`${window.location.origin}/?post=${post.id}`).catch(() => {})
+    showToast('Link copied to clipboard', {
+      description: `Shared ${post.author.displayName}'s post`,
+      variant: 'success',
+    })
+  }
+
+  return (
+    <Card padding="md" className="space-y-3.5 animate-slide-up">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link to={`/profile/${post.author.username}`} className="shrink-0">
+            <Avatar
+              src={post.author.avatar}
+              name={post.author.displayName}
+              size="md"
+              status={post.author.isOnline ? 'online' : undefined}
+            />
+          </Link>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <Link
+                to={`/profile/${post.author.username}`}
+                className="text-sm font-semibold text-[var(--text-primary)] hover:underline truncate"
+              >
+                {post.author.displayName}
+              </Link>
+              {post.author.verified && <VerifiedBadge />}
+              <span className="text-xs text-[var(--text-muted)]">@{post.author.username}</span>
+              <span className="text-xs text-[var(--text-muted)]">·</span>
+              <span className="text-xs text-[var(--text-muted)]">
+                {formatRelativeTime(post.createdAt)}
+              </span>
+            </div>
+            {post.location && (
+              <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
+                <MapPin className="h-3 w-3 text-[var(--accent-secondary)]" />
+                <span>{post.location}</span>
+              </p>
+            )}
+          </div>
+        </div>
+
+        <Dropdown
+          trigger={
+            <IconButton
+              icon={<MoreHorizontal className="h-4 w-4" />}
+              label="Post options"
+              size="sm"
+            />
+          }
+          items={menuItems}
+        />
+      </div>
+
+      {/* Caption & Hashtags */}
+      <div className="space-y-2">
+        <p className="text-sm text-[var(--text-primary)] leading-relaxed whitespace-pre-line">
+          {post.caption}
+        </p>
+        {post.hashtags.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {post.hashtags.map((tag) => (
+              <Hashtag key={tag} tag={tag} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Media */}
+      <PostMedia media={post.media} caption={post.caption} />
+
+      {/* Actions */}
+      <PostActions
+        likesCount={post.likesCount}
+        commentsCount={post.comments.length}
+        sharesCount={post.sharesCount}
+        isLiked={post.isLiked}
+        isBookmarked={post.isBookmarked}
+        onToggleLike={() => onToggleLike(post.id)}
+        onToggleComments={() => setShowComments((prev) => !prev)}
+        onShare={handleShare}
+        onToggleBookmark={() => onToggleBookmark(post.id)}
+      />
+
+      {/* Comment preview when collapsed */}
+      {!showComments && post.comments.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowComments(true)}
+          className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          View {post.comments.length === 1 ? '1 comment' : `all ${post.comments.length} comments`}
+        </button>
+      )}
+
+      {showComments && (
+        <CommentSection
+          comments={post.comments}
+          onAddComment={(content) => onAddComment(post.id, content)}
+        />
+      )}
+    </Card>
+  )
+}
