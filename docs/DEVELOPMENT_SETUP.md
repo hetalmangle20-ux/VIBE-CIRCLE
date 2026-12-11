@@ -65,3 +65,10 @@ Redis is not required for Phase 3 REST endpoints. To enable WebSocket real-time 
 ## Phase 5 — Posts Media Notes
 - Post media uploads store images under `backend/media/posts/images/` and videos under `backend/media/posts/videos/`.
 - Multi-image posts support up to 10 media items per request with preserved `position` ordering.
+
+## Phase 6 — Story Expiry Cleanup
+Run expired story & media cleanup manually or via cron/Celery Beat:
+```powershell
+python manage.py cleanup_expired_stories --grace-hours=24
+```
+Stories pinned in `StoryHighlight` are preserved during cleanup.

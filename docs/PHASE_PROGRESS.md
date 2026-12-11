@@ -8,7 +8,7 @@
 | **Phase 3** | Messaging | **Completed** | 7 messaging tables, 1:1 & group chats, folders, attachments, replies, edits, deletions, reactions, read receipts, unread counts, search, 46 MySQL regression tests passing; Channels+Redis architecture documented. |
 | **Phase 4** | Reels | **Completed** | 7 reels tables, cursor-paginated feed, video/thumbnail validation, hashtags, likes, comments/replies, saves, shares, 1h view deduplication, privacy enforcement, 54 MySQL regression tests passing. |
 | **Phase 5** | Posts | **Completed** | 8 posts tables, cursor-paginated feed, multi-media upload & reordering, hashtags, mentions, likes, comments/replies/edits, saves, shares, 61 MySQL regression tests passing. |
-| **Phase 6** | Stories | Pending | Stories, 24h expiry, views, reactions, replies. |
+| **Phase 6** | Stories | **Completed** | 6 stories tables, 24h backend expiry, grouped tray feed, image/video validation, unique views & owner-only viewers list, reactions, replies, highlights, idempotent cleanup command, 67 MySQL regression tests passing. |
 | **Phase 7** | Social Connections | Pending | Follow/unfollow, follow requests, suggestions, blocking. |
 | **Phase 8** | Communities | Pending | Communities, roles, membership, community posts. |
 | **Phase 9** | Notifications | Pending | Notification triggers, filters, read state. |

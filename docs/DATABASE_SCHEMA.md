@@ -164,3 +164,27 @@ Composite Index: `idx_profile_priv_verif (is_private, is_verified)`.
 ### 26. `posts_post_mention` (`apps.posts.models.PostMention`)
 - `id` (UUID PK), `post_id` (FK -> `posts_post.id`, `CASCADE`), `mentioned_user_id` (FK -> `accounts_user.id`, `CASCADE`), `created_at`, `updated_at`.
 - Unique: `uq_post_mention_user (post_id, mentioned_user_id)`.
+
+## Phase 6 — `apps.stories`
+
+### 27. `stories_story` (`apps.stories.models.Story`)
+- `id` (UUID PK), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `media_type` (`image`|`video`), `media_file`, `thumbnail`, `caption`, `visibility` (`public`|`followers`|`private`, indexed), `allow_replies`, `expires_at` (indexed), `is_deleted` (indexed), `views_count`, `created_at`, `updated_at`.
+- Indexes: `idx_story_active_feed (is_deleted, expires_at, visibility)`, `idx_story_user_active (user_id, is_deleted, expires_at)`.
+
+### 28. `stories_story_view` (`apps.stories.models.StoryView`)
+- `id` (UUID PK), `story_id` (FK -> `stories_story.id`, `CASCADE`), `viewer_id` (FK -> `accounts_user.id`, `CASCADE`), `viewed_at`, `created_at`, `updated_at`.
+- Unique: `uq_story_view_story_viewer (story_id, viewer_id)`.
+
+### 29. `stories_story_reaction` (`apps.stories.models.StoryReaction`)
+- `id` (UUID PK), `story_id` (FK -> `stories_story.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `emoji`, `created_at`, `updated_at`.
+- Unique: `uq_story_react_story_user (story_id, user_id)`.
+
+### 30. `stories_story_reply` (`apps.stories.models.StoryReply`)
+- `id` (UUID PK), `story_id` (FK -> `stories_story.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `content`, `created_at`, `updated_at`.
+
+### 31. `stories_story_highlight` (`apps.stories.models.StoryHighlight`)
+- `id` (UUID PK), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `title`, `cover_image`, `created_at`, `updated_at`.
+
+### 32. `stories_story_highlight_item` (`apps.stories.models.StoryHighlightItem`)
+- `id` (UUID PK), `highlight_id` (FK -> `stories_story_highlight.id`, `CASCADE`), `story_id` (FK -> `stories_story.id`, `CASCADE`), `position`, `created_at`, `updated_at`.
+- Unique: `uq_story_hl_item_hl_story (highlight_id, story_id)`.

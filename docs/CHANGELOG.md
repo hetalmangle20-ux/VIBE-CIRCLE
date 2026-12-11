@@ -54,3 +54,10 @@
 - Endpoints under `/api/v1/posts/`: `feed/`, `POST /`, `{id}/`, `user/{username}/`, `saved/`, `{id}/like/`, `{id}/save/`, `{id}/share/`, `{id}/comments/`, `comments/{id}/`.
 - `docs/POSTS_API.md`, `docs/POSTS_FRONTEND_MAPPING.md`, `docs/POSTS_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
 - Full test suite in `apps/posts/tests/` verified against MySQL.
+
+## [Phase 6] - 2026-12-11
+### Added
+- `backend/apps/stories/`: `Story`, `StoryView`, `StoryReaction`, `StoryReply`, `StoryHighlight`, `StoryHighlightItem`, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, management command `cleanup_expired_stories`, and `0001_initial`.
+- Endpoints under `/api/v1/stories/`: `feed/`, `POST /`, `{id}/`, `user/{username}/`, `{id}/view/`, `{id}/viewers/`, `{id}/reactions/`, `{id}/replies/`, `highlights/`.
+- `docs/STORIES_API.md`, `docs/STORIES_FRONTEND_MAPPING.md`, `docs/STORIES_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
+- Full test suite in `apps/stories/tests/` verified against MySQL.
