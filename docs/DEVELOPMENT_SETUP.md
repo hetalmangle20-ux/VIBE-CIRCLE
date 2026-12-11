@@ -81,3 +81,7 @@ python manage.py reconcile_social_counts
 
 ## Phase 8 — Communities Media Notes
 - Community avatar and cover uploads are stored under `backend/media/communities/avatars/` and `backend/media/communities/covers/`.
+
+## Phase 9 — Notifications Notes
+- Notifications are generated server-side via `apps.notifications.services.notify_safe` and respect user preferences and bidirectional blocks.
+- Real-time WebSocket push shares the Redis + Channels setup documented in `docs/MESSAGING_ARCHITECTURE.md`.

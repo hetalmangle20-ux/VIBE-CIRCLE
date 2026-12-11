@@ -131,6 +131,17 @@ def react_to_story(*, story: Story, user, emoji: str) -> StoryReaction:
         user=user,
         defaults={'emoji': cleaned},
     )
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_safe
+    notify_safe(
+        recipient=story.user,
+        actor=user,
+        notification_type=Notification.TYPE_STORY_REACTION,
+        target_type='story',
+        target_id=story.id,
+        text=f'reacted {cleaned} to your story.',
+        target_path='/',
+    )
     return reaction
 
 
@@ -144,7 +155,20 @@ def reply_to_story(*, story: Story, user, content: str) -> StoryReply:
     if not cleaned:
         raise exceptions.ValidationError({'content': ['Reply content cannot be empty.']})
 
-    return StoryReply.objects.create(story=story, user=user, content=cleaned)
+    reply = StoryReply.objects.create(story=story, user=user, content=cleaned)
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_safe
+    notify_safe(
+        recipient=story.user,
+        actor=user,
+        notification_type=Notification.TYPE_STORY_REPLY,
+        target_type='story',
+        target_id=story.id,
+        text='replied to your story:',
+        preview=cleaned[:120],
+        target_path='/',
+    )
+    return reply
 
 
 @transaction.atomic

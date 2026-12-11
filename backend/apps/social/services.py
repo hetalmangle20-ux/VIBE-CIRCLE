@@ -52,6 +52,17 @@ def follow_user(*, follower, target_user_id) -> dict:
         if not created and req.status != FollowRequest.STATUS_PENDING:
             req.status = FollowRequest.STATUS_PENDING
             req.save(update_fields=['status', 'updated_at'])
+        from apps.notifications.models import Notification
+        from apps.notifications.services import notify_safe
+        notify_safe(
+            recipient=target,
+            actor=follower,
+            notification_type=Notification.TYPE_FOLLOW_REQUEST,
+            target_type='user',
+            target_id=follower.id,
+            text='requested to follow you.',
+            target_path=f'/profile/{follower.username}',
+        )
         return {'status': 'requested', 'request_id': str(req.id), 'created': created}
 
     try:
@@ -60,6 +71,17 @@ def follow_user(*, follower, target_user_id) -> dict:
         return {'status': 'following', 'created': False}
 
     _increment_follow_counters(follower.id, target.id)
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_safe
+    notify_safe(
+        recipient=target,
+        actor=follower,
+        notification_type=Notification.TYPE_FOLLOW,
+        target_type='user',
+        target_id=follower.id,
+        text='started following you.',
+        target_path=f'/profile/{follower.username}',
+    )
     logger.info('Follow created: %s -> %s', follower.id, target.id)
     return {'status': 'following', 'created': True}
 
@@ -100,6 +122,17 @@ def accept_follow_request(*, request_id, actor) -> FollowRequest:
     )
     if created:
         _increment_follow_counters(req.requester_id, req.requested_user_id)
+        from apps.notifications.models import Notification
+        from apps.notifications.services import notify_safe
+        notify_safe(
+            recipient=req.requester,
+            actor=req.requested_user,
+            notification_type=Notification.TYPE_FOLLOW_REQUEST_ACCEPTED,
+            target_type='user',
+            target_id=req.requested_user_id,
+            text='accepted your follow request.',
+            target_path=f'/profile/{req.requested_user.username}',
+        )
     return req
 
 

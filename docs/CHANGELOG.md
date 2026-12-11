@@ -75,3 +75,10 @@
 - `backend/apps/posts/`: Added nullable `community` FK (`0002_post_community`) and private-community visibility filtering.
 - Endpoints under `/api/v1/communities/`: CRUD, media upload, join/leave, members, remove/ban/role, join requests approve/reject, community posts.
 - `docs/COMMUNITIES_API.md`, `docs/COMMUNITIES_FRONTEND_MAPPING.md`, `docs/COMMUNITIES_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
+
+## [Phase 9] - 2026-12-11
+### Added
+- `backend/apps/notifications/`: `Notification`, `NotificationPreference`, `NotificationFilter`, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, and `0001_initial`.
+- Integrated `notify_safe` triggers across `social`, `posts`, `reels`, `stories`, `messaging`, and `communities`.
+- Endpoints under `/api/v1/notifications/`: list/filter, `unread-count/`, `{id}/read/`, `read-all/`, `DELETE {id}/`, `preferences/`.
+- `docs/NOTIFICATIONS_API.md`, `docs/NOTIFICATIONS_FRONTEND_MAPPING.md`, `docs/NOTIFICATIONS_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.

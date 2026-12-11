@@ -221,3 +221,12 @@ Composite Index: `idx_profile_priv_verif (is_private, is_verified)`.
 
 ### `posts_post` Update (`posts.0002_post_community`)
 - Added nullable `community_id` (FK -> `communities_community.id`, `SET_NULL`).
+
+## Phase 9 — `apps.notifications`
+
+### 39. `notifications_notification` (`apps.notifications.models.Notification`)
+- `id` (UUID PK), `recipient_id` (FK -> `accounts_user.id`, `CASCADE`), `actor_id` (FK -> `accounts_user.id`, `SET_NULL`, nullable), `notification_type` (indexed), `category` (indexed), `target_type`, `target_id`, `text`, `preview`, `target_path`, `is_read` (indexed), `read_at`, `created_at`, `updated_at`.
+- Indexes: `idx_notif_recip_created (recipient_id, created_at)`, `idx_notif_recip_read (recipient_id, is_read)`, `idx_notif_target (target_type, target_id)`.
+
+### 40. `notifications_notification_preference` (`apps.notifications.models.NotificationPreference`)
+- `id` (UUID PK), `user_id` (OneToOne -> `accounts_user.id`, `CASCADE`), `likes`, `comments`, `mentions`, `follows`, `messages`, `communities`, `email_digest`, `created_at`, `updated_at`.

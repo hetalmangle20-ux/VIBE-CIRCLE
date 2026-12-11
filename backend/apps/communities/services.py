@@ -178,6 +178,22 @@ def join_community(*, community: Community, user) -> dict:
             req.reviewed_by = None
             req.reviewed_at = None
             req.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'updated_at'])
+        from apps.notifications.models import Notification
+        from apps.notifications.services import notify_safe
+        for admin_member in CommunityMember.objects.select_related('user').filter(
+            community=community,
+            status=CommunityMember.STATUS_ACTIVE,
+            role__in=(CommunityMember.ROLE_OWNER, CommunityMember.ROLE_ADMIN),
+        ):
+            notify_safe(
+                recipient=admin_member.user,
+                actor=user,
+                notification_type=Notification.TYPE_COMMUNITY_JOIN_REQUEST,
+                target_type='community',
+                target_id=community.id,
+                text=f'requested to join {community.name}.',
+                target_path=f'/communities/{community.slug}',
+            )
         return {'status': 'pending', 'request_id': str(req.id), 'created': created}
 
     try:
@@ -240,6 +256,17 @@ def approve_join_request(*, community: Community, request_id, actor) -> Communit
     )
     if created:
         Community.objects.filter(pk=community.pk).update(member_count=F('member_count') + 1)
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_safe
+    notify_safe(
+        recipient=req.user,
+        actor=actor,
+        notification_type=Notification.TYPE_COMMUNITY_APPROVED,
+        target_type='community',
+        target_id=community.id,
+        text=f'approved your request to join {community.name}.',
+        target_path=f'/communities/{community.slug}',
+    )
     return req
 
 

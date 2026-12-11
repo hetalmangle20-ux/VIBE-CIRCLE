@@ -326,6 +326,22 @@ def send_message(
     conversation.save(update_fields=['last_message_at', 'last_message_preview', 'updated_at'])
 
     ConversationMember.objects.filter(conversation=conversation, user=sender).update(last_read_at=now)
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_safe
+    for member in ConversationMember.objects.select_related('user').filter(
+        conversation=conversation,
+        is_muted=False,
+    ).exclude(user=sender):
+        notify_safe(
+            recipient=member.user,
+            actor=sender,
+            notification_type=Notification.TYPE_MESSAGE,
+            target_type='conversation',
+            target_id=conversation.id,
+            text='sent you a message:',
+            preview=preview[:120],
+            target_path='/messages',
+        )
     return message
 
 

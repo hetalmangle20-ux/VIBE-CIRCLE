@@ -81,11 +81,24 @@ def _sync_post_mentions(post: Post, content: str) -> None:
     if not usernames:
         return
 
-    mentioned_users = User.objects.filter(username__in=usernames, is_active=True)
+    mentioned_users = list(User.objects.filter(username__in=usernames, is_active=True))
     PostMention.objects.bulk_create(
         [PostMention(post=post, mentioned_user=u) for u in mentioned_users],
         ignore_conflicts=True,
     )
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_safe
+    for u in mentioned_users:
+        notify_safe(
+            recipient=u,
+            actor=post.user,
+            notification_type=Notification.TYPE_POST_MENTION,
+            target_type='post',
+            target_id=post.id,
+            text='mentioned you in a post:',
+            preview=post.content[:120],
+            target_path=f'/?post={post.id}',
+        )
 
 
 def _validate_and_inspect_media(uploaded_file) -> tuple[str, int | None, int | None]:
@@ -251,6 +264,18 @@ def like_post(*, post: Post, user) -> bool:
         return False
     if created:
         Post.objects.filter(pk=post.pk).update(likes_count=F('likes_count') + 1)
+        from apps.notifications.models import Notification
+        from apps.notifications.services import notify_safe
+        notify_safe(
+            recipient=post.user,
+            actor=user,
+            notification_type=Notification.TYPE_POST_LIKE,
+            target_type='post',
+            target_id=post.id,
+            text='liked your post.',
+            preview=post.content[:120],
+            target_path=f'/?post={post.id}',
+        )
     return created
 
 
@@ -322,6 +347,30 @@ def add_post_comment(*, post: Post, user, content: str, parent_comment_id=None) 
         content=cleaned,
     )
     Post.objects.filter(pk=post.pk).update(comments_count=F('comments_count') + 1)
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_safe
+    if parent is not None:
+        notify_safe(
+            recipient=parent.user,
+            actor=user,
+            notification_type=Notification.TYPE_POST_COMMENT_REPLY,
+            target_type='post',
+            target_id=post.id,
+            text='replied to your comment:',
+            preview=cleaned[:120],
+            target_path=f'/?post={post.id}',
+        )
+    else:
+        notify_safe(
+            recipient=post.user,
+            actor=user,
+            notification_type=Notification.TYPE_POST_COMMENT,
+            target_type='post',
+            target_id=post.id,
+            text='commented on your post:',
+            preview=cleaned[:120],
+            target_path=f'/?post={post.id}',
+        )
     return comment
 
 

@@ -177,6 +177,18 @@ def like_reel(*, reel: Reel, user) -> bool:
 
     if created:
         Reel.objects.filter(pk=reel.pk).update(likes_count=F('likes_count') + 1)
+        from apps.notifications.models import Notification
+        from apps.notifications.services import notify_safe
+        notify_safe(
+            recipient=reel.user,
+            actor=user,
+            notification_type=Notification.TYPE_REEL_LIKE,
+            target_type='reel',
+            target_id=reel.id,
+            text='liked your reel.',
+            preview=reel.title[:120],
+            target_path='/reels',
+        )
     return created
 
 
@@ -275,6 +287,18 @@ def add_reel_comment(*, reel: Reel, user, content: str, parent_comment_id=None) 
         content=cleaned,
     )
     Reel.objects.filter(pk=reel.pk).update(comments_count=F('comments_count') + 1)
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_safe
+    notify_safe(
+        recipient=reel.user,
+        actor=user,
+        notification_type=Notification.TYPE_REEL_COMMENT,
+        target_type='reel',
+        target_id=reel.id,
+        text='commented on your reel:',
+        preview=cleaned[:120],
+        target_path='/reels',
+    )
     return comment
 
 
