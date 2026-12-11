@@ -1,0 +1,16 @@
+# Phase Progress
+
+| Phase | Name | Status | Notes |
+| :--- | :--- | :--- | :--- |
+| **Phase 0** | Foundation & Architecture | **Completed** | Audit complete, `BACKEND_IMPLEMENTATION_PLAN.md` created, MySQL config, `apps.core`, DRF `/api/v1/`, exception handler, pagination, logging, CORS, media storage abstraction, OpenAPI/Swagger configured. |
+| **Phase 1** | Accounts & Authentication | Pending | Custom `User`, JWT auth, register/login/logout, email verification, password reset. |
+| **Phase 2** | User Profiles | Pending | `UserProfile`, avatar/cover upload, public profile, profile editing. |
+| **Phase 3** | Messaging | Pending | 1:1 & group conversations, messages, attachments, reactions, read receipts, Channels prep. |
+| **Phase 4** | Reels | Pending | Reel upload, audio, likes, comments, views, saves, shares. |
+| **Phase 5** | Posts | Pending | Posts, multi-media, feed, likes, comments, saves, shares. |
+| **Phase 6** | Stories | Pending | Stories, 24h expiry, views, reactions, replies. |
+| **Phase 7** | Social Connections | Pending | Follow/unfollow, follow requests, suggestions, blocking. |
+| **Phase 8** | Communities | Pending | Communities, roles, membership, community posts. |
+| **Phase 9** | Notifications | Pending | Notification triggers, filters, read state. |
+| **Phase 10** | Search & Discovery | Pending | Unified search, explore, trending hashtags. |
+| **Phase 11** | Moderation & Security | Pending | Reports, blocks, admin moderation, audit logs, creator analytics. |
