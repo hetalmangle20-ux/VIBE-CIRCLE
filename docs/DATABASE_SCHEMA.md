@@ -73,3 +73,32 @@ Composite Index: `idx_pwd_reset_user_used (user_id, is_used)`.
 | `created_at`, `updated_at` | `datetime(6)` | Timestamps | From `BaseModel` |
 
 Composite Index: `idx_profile_priv_verif (is_private, is_verified)`.
+
+## Phase 3 — `apps.messaging`
+
+### 5. `messaging_conversation` (`apps.messaging.models.Conversation`)
+- `id` (UUID PK), `type` (`direct`|`group`, indexed), `direct_key` (`varchar(80)`, unique, nullable), `title`, `avatar_url`, `created_by_id` (FK -> `accounts_user.id`, `SET_NULL`), `last_message_at` (indexed), `last_message_preview`, `created_at`, `updated_at`.
+
+### 6. `messaging_conversation_member` (`apps.messaging.models.ConversationMember`)
+- `id` (UUID PK), `conversation_id` (FK -> `messaging_conversation.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `role` (`admin`|`member`), `folder` (`primary`|`general`|`requests`, indexed), `is_muted`, `is_archived` (indexed), `last_read_at`, `created_at`, `updated_at`.
+- Unique: `uq_conv_member_conv_user (conversation_id, user_id)`.
+- Index: `idx_conv_member_inbox (user_id, is_archived, folder)`.
+
+### 7. `messaging_message` (`apps.messaging.models.Message`)
+- `id` (UUID PK), `conversation_id` (FK -> `messaging_conversation.id`, `CASCADE`), `sender_id` (FK -> `accounts_user.id`, `CASCADE`), `reply_to_id` (FK -> `self`, `SET_NULL`, nullable), `content`, `message_type` (`text`|`media`|`voice`|`system`), `client_msg_id` (indexed), `is_edited`, `edited_at`, `is_deleted_for_everyone`, `deleted_at`, `created_at`, `updated_at`.
+- Index: `idx_msg_conv_created (conversation_id, created_at)`.
+
+### 8. `messaging_message_attachment` (`apps.messaging.models.MessageAttachment`)
+- `id` (UUID PK), `message_id` (FK -> `messaging_message.id`, `CASCADE`), `file_url`, `file_type` (`image`|`video`|`audio`|`document`), `original_name`, `mime_type`, `file_size`, `duration_seconds`, `created_at`, `updated_at`.
+
+### 9. `messaging_message_read` (`apps.messaging.models.MessageRead`)
+- `id` (UUID PK), `message_id` (FK -> `messaging_message.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `read_at`, `created_at`, `updated_at`.
+- Unique: `uq_msg_read_msg_user (message_id, user_id)`.
+
+### 10. `messaging_message_reaction` (`apps.messaging.models.MessageReaction`)
+- `id` (UUID PK), `message_id` (FK -> `messaging_message.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `emoji`, `created_at`, `updated_at`.
+- Unique: `uq_msg_react_msg_user_emoji (message_id, user_id, emoji)`.
+
+### 11. `messaging_message_deletion` (`apps.messaging.models.MessageDeletion`)
+- `id` (UUID PK), `message_id` (FK -> `messaging_message.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `deleted_at`, `created_at`, `updated_at`.
+- Unique: `uq_msg_del_msg_user (message_id, user_id)`.

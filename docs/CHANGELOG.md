@@ -32,3 +32,11 @@
 - Endpoints under `/api/v1/profiles/`: `GET/PATCH /me/`, `GET /{username}/`, `POST/DELETE /me/avatar/`, `POST/DELETE /me/cover/`.
 - `docs/PROFILES_API.md` and `docs/PROFILE_FRONTEND_MAPPING.md`; updated `docs/DATABASE_SCHEMA.md`.
 - Full test suite in `apps/profiles/tests/` (`test_models.py`, `test_api.py`, `test_permissions.py`) verified against MySQL.
+
+## [Phase 3] - 2026-12-11
+### Added
+- `backend/apps/messaging/`: `Conversation`, `ConversationMember`, `Message`, `MessageAttachment`, `MessageRead`, `MessageReaction`, `MessageDeletion`, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, and initial migration `0001_initial`.
+- `backend/apps/core/storage.py`: Added `validate_audio_file` for voice/audio attachments.
+- Endpoints under `/api/v1/messaging/`: conversations CRUD, group member management, paginated messages, multipart attachments, read receipts, unread counts, reactions, message search.
+- `docs/MESSAGING_API.md`, `docs/MESSAGING_FRONTEND_MAPPING.md`, `docs/MESSAGING_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
+- Full test suite in `apps/messaging/tests/` verified against MySQL.

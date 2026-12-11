@@ -50,3 +50,10 @@ Vite proxies `/api/*` requests to `http://127.0.0.1:8000`.
 - `EMAIL_BACKEND` (default `django.core.mail.backends.console.EmailBackend`, configured via `MAILERS` in Django 6.1)
 - `DEFAULT_FROM_EMAIL` (default `noreply@vibecircle.app`)
 - `FRONTEND_URL` (default `http://localhost:5173`)
+
+## Phase 3 — Redis & Django Channels (Future Real-Time Setup)
+Redis is not required for Phase 3 REST endpoints. To enable WebSocket real-time messaging in the future:
+1. Install and start Redis 7+ (e.g. Docker: `docker run -d -p 6379:6379 redis:7-alpine`).
+2. Install `channels` and `channels-redis` in `backend/venv`.
+3. Set `REDIS_URL=redis://127.0.0.1:6379/0` in `backend/.env`.
+4. Configure `CHANNEL_LAYERS` and `ProtocolTypeRouter` in `backend/config/asgi.py` (see `docs/MESSAGING_ARCHITECTURE.md`).

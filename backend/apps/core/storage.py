@@ -94,3 +94,13 @@ def validate_document_file(uploaded_file) -> None:
             uploaded_file.seek(pos)
         if header != b'%PDF-':
             raise ValidationError('Uploaded file is not a valid PDF document.')
+
+
+def validate_audio_file(uploaded_file) -> None:
+    """Validate an uploaded audio clip by size and extension."""
+    if uploaded_file.size > MAX_AUDIO_SIZE_BYTES:
+        raise ValidationError('Audio file exceeds the 20 MB size limit.')
+
+    ext = os.path.splitext(uploaded_file.name)[1].lower()
+    if ext not in ALLOWED_AUDIO_EXTENSIONS:
+        raise ValidationError('Unsupported audio format. Allowed: mp3, wav, ogg, m4a.')

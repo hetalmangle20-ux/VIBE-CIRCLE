@@ -13,6 +13,7 @@ urlpatterns = [
     path('api/v1/', include('apps.core.urls')),
     path('api/v1/auth/', include('apps.accounts.urls')),
     path('api/v1/profiles/', include('apps.profiles.urls')),
+    path('api/v1/messaging/', include('apps.messaging.urls')),
     # Backward-compatible health endpoint from initial scaffold
     path('api/', include('api.urls')),
     # OpenAPI / Swagger documentation
