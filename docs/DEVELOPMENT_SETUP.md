@@ -61,3 +61,7 @@ Redis is not required for Phase 3 REST endpoints. To enable WebSocket real-time 
 ## Phase 4 — Video Storage & Processing Notes
 - Video uploads accept `.mp4`, `.mov`, `.webm` up to `100 MB`; thumbnails accept `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif` up to `10 MB`.
 - Local storage writes to `backend/media/reels/`. For production CDN delivery and FFmpeg transcoding/auto-thumbnails, see `docs/REELS_ARCHITECTURE.md`.
+
+## Phase 5 — Posts Media Notes
+- Post media uploads store images under `backend/media/posts/images/` and videos under `backend/media/posts/videos/`.
+- Multi-image posts support up to 10 media items per request with preserved `position` ordering.

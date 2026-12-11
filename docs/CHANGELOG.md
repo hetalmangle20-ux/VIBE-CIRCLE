@@ -47,3 +47,10 @@
 - Endpoints under `/api/v1/reels/`: `feed/`, `POST /`, `{id}/`, `{id}/like/`, `{id}/save/`, `{id}/share/`, `{id}/view/`, `{id}/comments/`, `comments/{id}/`, `saved/`, `user/{username}/`.
 - `docs/REELS_API.md`, `docs/REELS_FRONTEND_MAPPING.md`, `docs/REELS_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
 - Full test suite in `apps/reels/tests/` verified against MySQL.
+
+## [Phase 5] - 2026-12-11
+### Added
+- `backend/apps/posts/`: `Post`, `PostMedia`, `PostHashtag`, `PostLike`, `PostComment`, `PostSave`, `PostShare`, `PostMention`, `PostFeedCursorPagination`, `PostFilter`, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, and `0001_initial`.
+- Endpoints under `/api/v1/posts/`: `feed/`, `POST /`, `{id}/`, `user/{username}/`, `saved/`, `{id}/like/`, `{id}/save/`, `{id}/share/`, `{id}/comments/`, `comments/{id}/`.
+- `docs/POSTS_API.md`, `docs/POSTS_FRONTEND_MAPPING.md`, `docs/POSTS_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
+- Full test suite in `apps/posts/tests/` verified against MySQL.

@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'apps.profiles',
     'apps.messaging',
     'apps.reels',
+    'apps.posts',
     'api',
 ]
 

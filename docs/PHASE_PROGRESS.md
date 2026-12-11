@@ -7,7 +7,7 @@
 | **Phase 2** | User Profiles | **Completed** | `UserProfile` (`profiles_user_profile`), auto-creation signal, own/public/private profile views, avatar & cover image upload/removal with Pillow validation, completeness calculation, 36 MySQL tests passing. |
 | **Phase 3** | Messaging | **Completed** | 7 messaging tables, 1:1 & group chats, folders, attachments, replies, edits, deletions, reactions, read receipts, unread counts, search, 46 MySQL regression tests passing; Channels+Redis architecture documented. |
 | **Phase 4** | Reels | **Completed** | 7 reels tables, cursor-paginated feed, video/thumbnail validation, hashtags, likes, comments/replies, saves, shares, 1h view deduplication, privacy enforcement, 54 MySQL regression tests passing. |
-| **Phase 5** | Posts | Pending | Posts, multi-media, feed, likes, comments, saves, shares. |
+| **Phase 5** | Posts | **Completed** | 8 posts tables, cursor-paginated feed, multi-media upload & reordering, hashtags, mentions, likes, comments/replies/edits, saves, shares, 61 MySQL regression tests passing. |
 | **Phase 6** | Stories | Pending | Stories, 24h expiry, views, reactions, replies. |
 | **Phase 7** | Social Connections | Pending | Follow/unfollow, follow requests, suggestions, blocking. |
 | **Phase 8** | Communities | Pending | Communities, roles, membership, community posts. |

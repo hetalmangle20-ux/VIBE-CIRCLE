@@ -131,3 +131,36 @@ Composite Index: `idx_profile_priv_verif (is_private, is_verified)`.
 
 ### 18. `reels_reel_share` (`apps.reels.models.ReelShare`)
 - `id` (UUID PK), `reel_id` (FK -> `reels_reel.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `SET_NULL`, nullable), `created_at`, `updated_at`.
+
+## Phase 5 — `apps.posts`
+
+### 19. `posts_hashtag` (`apps.posts.models.PostHashtag`)
+- `id` (UUID PK), `name` (`varchar(64)`, unique, indexed), `posts_count`, `created_at`, `updated_at`.
+
+### 20. `posts_post` (`apps.posts.models.Post`)
+- `id` (UUID PK), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `content`, `location`, `visibility` (`public`|`followers`|`private`, indexed), `post_type` (`text`|`image`|`video`|`mixed`, indexed), `allow_comments`, `is_edited`, `is_deleted` (indexed), `likes_count`, `comments_count`, `shares_count`, `saves_count`, `published_at` (indexed), `created_at`, `updated_at`.
+- M2M: `hashtags` -> `posts_hashtag`.
+- Indexes: `idx_post_feed_query (visibility, is_deleted, published_at)`, `idx_post_user_list (user_id, is_deleted, created_at)`.
+
+### 21. `posts_post_media` (`apps.posts.models.PostMedia`)
+- `id` (UUID PK), `post_id` (FK -> `posts_post.id`, `CASCADE`), `media_type` (`image`|`video`), `file`, `thumbnail`, `alt_text`, `aspect_ratio`, `position`, `width`, `height`, `file_size`, `created_at`, `updated_at`.
+- Index: `idx_post_media_order (post_id, position)`.
+
+### 22. `posts_post_like` (`apps.posts.models.PostLike`)
+- `id` (UUID PK), `post_id` (FK -> `posts_post.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `created_at`, `updated_at`.
+- Unique: `uq_post_like_post_user (post_id, user_id)`.
+
+### 23. `posts_post_comment` (`apps.posts.models.PostComment`)
+- `id` (UUID PK), `post_id` (FK -> `posts_post.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `parent_comment_id` (FK -> `self`, `CASCADE`, nullable), `content`, `likes_count`, `is_edited`, `is_deleted` (indexed), `created_at`, `updated_at`.
+- Index: `idx_post_comment_tree (post_id, parent_comment_id, is_deleted)`.
+
+### 24. `posts_post_save` (`apps.posts.models.PostSave`)
+- `id` (UUID PK), `post_id` (FK -> `posts_post.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `created_at`, `updated_at`.
+- Unique: `uq_post_save_post_user (post_id, user_id)`.
+
+### 25. `posts_post_share` (`apps.posts.models.PostShare`)
+- `id` (UUID PK), `post_id` (FK -> `posts_post.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `SET_NULL`, nullable), `created_at`, `updated_at`.
+
+### 26. `posts_post_mention` (`apps.posts.models.PostMention`)
+- `id` (UUID PK), `post_id` (FK -> `posts_post.id`, `CASCADE`), `mentioned_user_id` (FK -> `accounts_user.id`, `CASCADE`), `created_at`, `updated_at`.
+- Unique: `uq_post_mention_user (post_id, mentioned_user_id)`.
