@@ -82,3 +82,9 @@
 - Integrated `notify_safe` triggers across `social`, `posts`, `reels`, `stories`, `messaging`, and `communities`.
 - Endpoints under `/api/v1/notifications/`: list/filter, `unread-count/`, `{id}/read/`, `read-all/`, `DELETE {id}/`, `preferences/`.
 - `docs/NOTIFICATIONS_API.md`, `docs/NOTIFICATIONS_FRONTEND_MAPPING.md`, `docs/NOTIFICATIONS_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
+
+## [Phase 10] - 2026-12-11
+### Added
+- `backend/apps/search/`: `RecentSearch`, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, and `0001_initial`.
+- Endpoints under `/api/v1/search/`: global search, `users/`, `posts/`, `reels/`, `communities/`, `hashtags/`, `suggestions/`, `discovery/`, `recent/`.
+- `docs/SEARCH_API.md`, `docs/SEARCH_FRONTEND_MAPPING.md`, `docs/SEARCH_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.

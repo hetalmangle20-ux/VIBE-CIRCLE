@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     'apps.social',
     'apps.communities',
     'apps.notifications',
+    'apps.search',
     'api',
 ]
 

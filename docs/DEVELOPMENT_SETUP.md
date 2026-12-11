@@ -85,3 +85,7 @@ python manage.py reconcile_social_counts
 ## Phase 9 — Notifications Notes
 - Notifications are generated server-side via `apps.notifications.services.notify_safe` and respect user preferences and bidirectional blocks.
 - Real-time WebSocket push shares the Redis + Channels setup documented in `docs/MESSAGING_ARCHITECTURE.md`.
+
+## Phase 10 — Search & Discovery Notes
+- Search queries are limited to 100 characters and run via Django ORM against MySQL/MariaDB without external search services.
+- Recent searches are stored per-user in `search_recent_search` (capped at 20 entries per user).

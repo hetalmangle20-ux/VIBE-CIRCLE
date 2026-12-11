@@ -230,3 +230,10 @@ Composite Index: `idx_profile_priv_verif (is_private, is_verified)`.
 
 ### 40. `notifications_notification_preference` (`apps.notifications.models.NotificationPreference`)
 - `id` (UUID PK), `user_id` (OneToOne -> `accounts_user.id`, `CASCADE`), `likes`, `comments`, `mentions`, `follows`, `messages`, `communities`, `email_digest`, `created_at`, `updated_at`.
+
+## Phase 10 — `apps.search`
+
+### 41. `search_recent_search` (`apps.search.models.RecentSearch`)
+- `id` (UUID PK), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `query` (`varchar(120)`), `normalized_query` (`varchar(120)`, indexed), `created_at`, `updated_at`.
+- Unique: `uq_search_recent_user_query (user_id, normalized_query)`.
+- Index: `idx_search_recent_user_upd (user_id, updated_at)`.
