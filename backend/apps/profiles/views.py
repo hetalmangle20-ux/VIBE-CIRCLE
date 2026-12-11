@@ -22,6 +22,7 @@ from apps.profiles.services import (
     upload_profile_avatar,
     upload_profile_cover,
 )
+from apps.social.selectors import is_blocked_between, is_following
 
 
 class OwnProfileView(APIView):
@@ -63,7 +64,7 @@ class PublicProfileView(APIView):
     @extend_schema(responses={200: PublicProfileSerializer}, tags=['Profiles'])
     def get(self, request, username: str):
         profile = get_active_profile_by_username(username)
-        if profile is None:
+        if profile is None or is_blocked_between(request.user, profile.user):
             raise NotFound('User profile not found.')
 
         if request.user.is_authenticated and profile.user_id == request.user.id:
@@ -72,7 +73,7 @@ class PublicProfileView(APIView):
                 message='Profile retrieved successfully.',
             )
 
-        if profile.is_private:
+        if profile.is_private and not is_following(request.user, profile.user):
             return success_response(
                 data=LimitedPrivateProfileSerializer(profile).data,
                 message='Private profile retrieved successfully.',

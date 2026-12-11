@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'apps.reels',
     'apps.posts',
     'apps.stories',
+    'apps.social',
     'api',
 ]
 

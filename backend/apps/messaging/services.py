@@ -30,6 +30,7 @@ from apps.messaging.models import (
     MessageReaction,
     MessageRead,
 )
+from apps.social.selectors import is_blocked_between
 
 User = get_user_model()
 logger = logging.getLogger('vibe_circle')
@@ -86,6 +87,9 @@ def get_or_create_direct_conversation(*, creator, target_user_id) -> tuple[Conve
     target_user = User.objects.filter(id=target_user_id, is_active=True).first()
     if target_user is None:
         raise exceptions.ValidationError({'participant_ids': ['Target user not found or inactive.']})
+
+    if is_blocked_between(creator, target_user):
+        raise exceptions.PermissionDenied('Cannot start a conversation with this user.')
 
     direct_key = _build_direct_key(creator.id, target_user.id)
     existing = Conversation.objects.filter(direct_key=direct_key).first()
@@ -250,6 +254,16 @@ def send_message(
 
     if not cleaned_content and not attachments:
         raise exceptions.ValidationError({'content': ['Message content or at least one attachment is required.']})
+
+    if conversation.type == Conversation.TYPE_DIRECT:
+        other_member = (
+            ConversationMember.objects.select_related('user')
+            .filter(conversation=conversation)
+            .exclude(user=sender)
+            .first()
+        )
+        if other_member and is_blocked_between(sender, other_member.user):
+            raise exceptions.PermissionDenied('Cannot send messages to this user.')
 
     if client_msg_id:
         existing = Message.objects.filter(

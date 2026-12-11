@@ -3,6 +3,12 @@ from django.db.models import BooleanField, Exists, OuterRef, Q, Value
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied
 
+from apps.social.selectors import (
+    get_blocked_user_ids,
+    get_following_user_ids,
+    is_blocked_between,
+    is_following,
+)
 from apps.stories.models import Story, StoryHighlight, StoryView
 
 User = get_user_model()
@@ -19,12 +25,20 @@ def _annotate_seen(queryset, viewer):
 def get_active_stories_queryset(*, viewer):
     """Return active (non-expired, non-deleted) stories visible to viewer."""
     now = timezone.now()
+    blocked_ids = get_blocked_user_ids(viewer)
+    following_ids = get_following_user_ids(viewer)
+
     visibility_filter = Q(
         visibility=Story.VISIBILITY_PUBLIC,
         user__profile__is_private=False,
     )
     if viewer and viewer.is_authenticated:
         visibility_filter |= Q(user=viewer)
+        if following_ids:
+            visibility_filter |= Q(
+                user_id__in=following_ids,
+                visibility__in=[Story.VISIBILITY_PUBLIC, Story.VISIBILITY_FOLLOWERS],
+            )
 
     qs = (
         Story.objects.filter(
@@ -32,6 +46,7 @@ def get_active_stories_queryset(*, viewer):
             expires_at__gt=now,
             user__is_active=True,
         )
+        .exclude(user_id__in=blocked_ids)
         .filter(visibility_filter)
         .select_related('user', 'user__profile')
         .order_by('created_at')
@@ -70,14 +85,17 @@ def get_accessible_story_or_404(*, story_id, viewer) -> Story:
         expires_at__gt=now,
         user__is_active=True,
     ).first()
-    if story is None:
+    if story is None or is_blocked_between(viewer, story.user):
         raise NotFound('Story not found or has expired.')
 
     is_owner = bool(viewer and viewer.is_authenticated and story.user_id == viewer.id)
-    if not is_owner and (
-        story.visibility != Story.VISIBILITY_PUBLIC or story.user.profile.is_private
-    ):
-        raise PermissionDenied('You do not have permission to view this story.')
+    if not is_owner:
+        viewer_follows = is_following(viewer, story.user)
+        if story.user.profile.is_private and not viewer_follows:
+            raise PermissionDenied('You do not have permission to view this story.')
+        allowed_vis = [Story.VISIBILITY_PUBLIC, Story.VISIBILITY_FOLLOWERS] if viewer_follows else [Story.VISIBILITY_PUBLIC]
+        if story.visibility not in allowed_vis:
+            raise PermissionDenied('You do not have permission to view this story.')
 
     return story
 
@@ -88,11 +106,12 @@ def get_user_active_stories(*, username: str, viewer):
         username__iexact=username.strip(),
         is_active=True,
     ).first()
-    if target_user is None:
+    if target_user is None or is_blocked_between(viewer, target_user):
         raise NotFound('User not found.')
 
     is_owner = bool(viewer and viewer.is_authenticated and target_user.id == viewer.id)
-    if not is_owner and getattr(target_user.profile, 'is_private', False):
+    viewer_follows = is_following(viewer, target_user)
+    if not is_owner and getattr(target_user.profile, 'is_private', False) and not viewer_follows:
         raise PermissionDenied('This account is private.')
 
     now = timezone.now()
@@ -103,7 +122,8 @@ def get_user_active_stories(*, username: str, viewer):
     ).select_related('user', 'user__profile')
 
     if not is_owner:
-        qs = qs.filter(visibility=Story.VISIBILITY_PUBLIC)
+        allowed_vis = [Story.VISIBILITY_PUBLIC, Story.VISIBILITY_FOLLOWERS] if viewer_follows else [Story.VISIBILITY_PUBLIC]
+        qs = qs.filter(visibility__in=allowed_vis)
 
     return _annotate_seen(qs.order_by('created_at'), viewer)
 

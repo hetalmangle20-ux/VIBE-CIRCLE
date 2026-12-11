@@ -188,3 +188,20 @@ Composite Index: `idx_profile_priv_verif (is_private, is_verified)`.
 ### 32. `stories_story_highlight_item` (`apps.stories.models.StoryHighlightItem`)
 - `id` (UUID PK), `highlight_id` (FK -> `stories_story_highlight.id`, `CASCADE`), `story_id` (FK -> `stories_story.id`, `CASCADE`), `position`, `created_at`, `updated_at`.
 - Unique: `uq_story_hl_item_hl_story (highlight_id, story_id)`.
+
+## Phase 7 — `apps.social`
+
+### 33. `social_follow` (`apps.social.models.Follow`)
+- `id` (UUID PK), `follower_id` (FK -> `accounts_user.id`, `CASCADE`), `following_id` (FK -> `accounts_user.id`, `CASCADE`), `created_at`, `updated_at`.
+- Unique: `uq_social_follow_pair (follower_id, following_id)`.
+- Indexes: `idx_follow_follower (follower_id, created_at)`, `idx_follow_following (following_id, created_at)`.
+
+### 34. `social_follow_request` (`apps.social.models.FollowRequest`)
+- `id` (UUID PK), `requester_id` (FK -> `accounts_user.id`, `CASCADE`), `requested_user_id` (FK -> `accounts_user.id`, `CASCADE`), `status` (`pending`|`accepted`|`rejected`|`cancelled`, indexed), `created_at`, `updated_at`.
+- Unique: `uq_social_follow_req_pair (requester_id, requested_user_id)`.
+- Indexes: `idx_follow_req_incoming (requested_user_id, status)`, `idx_follow_req_outgoing (requester_id, status)`.
+
+### 35. `social_user_block` (`apps.social.models.UserBlock`)
+- `id` (UUID PK), `blocker_id` (FK -> `accounts_user.id`, `CASCADE`), `blocked_id` (FK -> `accounts_user.id`, `CASCADE`), `created_at`, `updated_at`.
+- Unique: `uq_social_block_pair (blocker_id, blocked_id)`.
+- Indexes: `idx_block_blocker (blocker_id)`, `idx_block_blocked (blocked_id)`.

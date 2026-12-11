@@ -72,3 +72,9 @@ Run expired story & media cleanup manually or via cron/Celery Beat:
 python manage.py cleanup_expired_stories --grace-hours=24
 ```
 Stories pinned in `StoryHighlight` are preserved during cleanup.
+
+## Phase 7 — Social Counter Reconciliation
+To verify and repair `UserProfile.followers_count` and `following_count` from `social_follow`:
+```powershell
+python manage.py reconcile_social_counts
+```

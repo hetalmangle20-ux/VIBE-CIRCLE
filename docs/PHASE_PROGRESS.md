@@ -9,7 +9,7 @@
 | **Phase 4** | Reels | **Completed** | 7 reels tables, cursor-paginated feed, video/thumbnail validation, hashtags, likes, comments/replies, saves, shares, 1h view deduplication, privacy enforcement, 54 MySQL regression tests passing. |
 | **Phase 5** | Posts | **Completed** | 8 posts tables, cursor-paginated feed, multi-media upload & reordering, hashtags, mentions, likes, comments/replies/edits, saves, shares, 61 MySQL regression tests passing. |
 | **Phase 6** | Stories | **Completed** | 6 stories tables, 24h backend expiry, grouped tray feed, image/video validation, unique views & owner-only viewers list, reactions, replies, highlights, idempotent cleanup command, 67 MySQL regression tests passing. |
-| **Phase 7** | Social Connections | Pending | Follow/unfollow, follow requests, suggestions, blocking. |
+| **Phase 7** | Social Connections | **Completed** | 3 social tables (`Follow`, `FollowRequest`, `UserBlock`), public/private follow flows, counter sync & reconciliation command, cross-module block & follower visibility integration across Profiles/Messaging/Posts/Reels/Stories, 73 MySQL regression tests passing. |
 | **Phase 8** | Communities | Pending | Communities, roles, membership, community posts. |
 | **Phase 9** | Notifications | Pending | Notification triggers, filters, read state. |
 | **Phase 10** | Search & Discovery | Pending | Unified search, explore, trending hashtags. |

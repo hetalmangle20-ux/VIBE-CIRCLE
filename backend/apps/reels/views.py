@@ -48,7 +48,8 @@ class ReelFeedView(APIView):
 
     @extend_schema(responses={200: ReelSerializer(many=True)}, tags=['Reels'])
     def get(self, request):
-        queryset = get_reels_feed_queryset(viewer=request.user)
+        tab = request.query_params.get('tab', 'for_you')
+        queryset = get_reels_feed_queryset(viewer=request.user, tab=tab)
         filtered = ReelFilter(request.query_params, queryset=queryset).qs
         paginator = ReelFeedCursorPagination()
         page = paginator.paginate_queryset(filtered, request)

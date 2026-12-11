@@ -17,6 +17,7 @@ urlpatterns = [
     path('api/v1/reels/', include('apps.reels.urls')),
     path('api/v1/posts/', include('apps.posts.urls')),
     path('api/v1/stories/', include('apps.stories.urls')),
+    path('api/v1/social/', include('apps.social.urls')),
     # Backward-compatible health endpoint from initial scaffold
     path('api/', include('api.urls')),
     # OpenAPI / Swagger documentation

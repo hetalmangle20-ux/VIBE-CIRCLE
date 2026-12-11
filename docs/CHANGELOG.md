@@ -61,3 +61,10 @@
 - Endpoints under `/api/v1/stories/`: `feed/`, `POST /`, `{id}/`, `user/{username}/`, `{id}/view/`, `{id}/viewers/`, `{id}/reactions/`, `{id}/replies/`, `highlights/`.
 - `docs/STORIES_API.md`, `docs/STORIES_FRONTEND_MAPPING.md`, `docs/STORIES_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
 - Full test suite in `apps/stories/tests/` verified against MySQL.
+
+## [Phase 7] - 2026-12-11
+### Added
+- `backend/apps/social/`: `Follow`, `FollowRequest`, `UserBlock`, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, management command `reconcile_social_counts`, and `0001_initial`.
+- Endpoints under `/api/v1/social/`: `users/{id}/follow/`, `status/`, `followers/`, `following/`, `block/`, `follow-requests/`, `accept/`, `reject/`, `blocked/`, `suggestions/`.
+- Cross-module integrations in `profiles`, `messaging`, `posts`, `reels`, and `stories` for bidirectional blocks, approved-follower private visibility, and `following` feeds.
+- `docs/SOCIAL_CONNECTIONS_API.md`, `docs/SOCIAL_CONNECTIONS_FRONTEND_MAPPING.md`, `docs/SOCIAL_CONNECTIONS_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
