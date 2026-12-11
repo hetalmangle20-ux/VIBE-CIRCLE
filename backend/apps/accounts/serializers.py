@@ -18,6 +18,8 @@ class UserSummarySerializer(serializers.ModelSerializer):
             'avatar_url',
             'is_email_verified',
             'is_active',
+            'is_staff',
+            'is_superuser',
             'created_at',
             'updated_at',
         ]
@@ -26,6 +28,8 @@ class UserSummarySerializer(serializers.ModelSerializer):
             'email',
             'is_email_verified',
             'is_active',
+            'is_staff',
+            'is_superuser',
             'created_at',
             'updated_at',
         ]

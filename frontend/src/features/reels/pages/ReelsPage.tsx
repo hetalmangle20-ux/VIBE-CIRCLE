@@ -1,5 +1,7 @@
 import {
   Bookmark,
+  Copy,
+  Flag,
   Heart,
   MapPin,
   MessageCircle,
@@ -18,8 +20,10 @@ import { AppLayout } from '../../../components/layout/AppLayout'
 import { VerifiedBadge } from '../../../components/shared/VerifiedBadge'
 import { Avatar } from '../../../components/ui/Avatar'
 import { AvatarGroup } from '../../../components/ui/AvatarGroup'
+import { Dropdown } from '../../../components/ui/Dropdown'
 import { IconButton } from '../../../components/ui/IconButton'
 import { Modal } from '../../../components/ui/Modal'
+import { ReportDialog } from '../../moderation/components/ReportDialog'
 import { useAuth } from '../../../context/AuthContext'
 import { useUI } from '../../../context/UIContext'
 import { MOCK_USERS } from '../../../services/mock/mockData'
@@ -36,6 +40,7 @@ export function ReelsPage() {
   const [isMuted, setIsMuted] = useState(true)
   const [reposts, setReposts] = useState<Record<string, boolean>>({})
   const [commentReel, setCommentReel] = useState<Reel | null>(null)
+  const [reportReel, setReportReel] = useState<Reel | null>(null)
   const [commentDraft, setCommentDraft] = useState('')
   const [translated, setTranslated] = useState(false)
   const [direction, setDirection] = useState<'next' | 'prev'>('next')
@@ -345,10 +350,28 @@ export function ReelsPage() {
               </span>
             </button>
 
-            <IconButton
-              icon={<MoreHorizontal className="h-5 w-5" />}
-              label="More options"
-              onClick={() => showToast('Reel options', { variant: 'info' })}
+            <Dropdown
+              trigger={
+                <IconButton
+                  icon={<MoreHorizontal className="h-5 w-5" />}
+                  label="More options"
+                />
+              }
+              items={[
+                {
+                  id: 'copy-reel',
+                  label: 'Copy reel link',
+                  icon: <Copy className="h-3.5 w-3.5" />,
+                  onClick: () => showToast('Reel link copied!', { variant: 'success' }),
+                },
+                {
+                  id: 'report-reel',
+                  label: 'Report reel',
+                  icon: <Flag className="h-3.5 w-3.5" />,
+                  danger: true,
+                  onClick: () => setReportReel(reel),
+                },
+              ]}
             />
 
             <Link
@@ -443,6 +466,14 @@ export function ReelsPage() {
           </div>
         </form>
       </Modal>
+
+      <ReportDialog
+        isOpen={Boolean(reportReel)}
+        onClose={() => setReportReel(null)}
+        targetType="reel"
+        targetId={reportReel?.id ?? ''}
+        targetLabel={reportReel ? `@${reportReel.author.username}'s reel` : undefined}
+      />
     </AppLayout>
   )
 }

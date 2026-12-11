@@ -41,8 +41,9 @@
 cd frontend
 npm install
 npm run dev
+npm test
 ```
-Vite proxies `/api/*` requests to `http://127.0.0.1:8000`.
+Vite proxies `/api/*` requests to `http://127.0.0.1:8000`. Optional `VITE_API_BASE_URL` overrides the `/api/v1` base path.
 
 ## Phase 1 Environment Variables
 - `JWT_ACCESS_MINUTES` (default `30`)

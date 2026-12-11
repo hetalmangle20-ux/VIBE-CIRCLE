@@ -13,6 +13,7 @@ import { Hashtag } from '../Hashtag'
 import { PostActions } from '../PostActions'
 import { PostMedia } from '../PostMedia'
 import { VerifiedBadge } from '../VerifiedBadge'
+import { ReportDialog } from '../../../features/moderation/components/ReportDialog'
 import type { PostCardProps } from './PostCard.types'
 
 export function PostCard({
@@ -25,6 +26,7 @@ export function PostCard({
   const { user, toggleFollow, isFollowing } = useAuth()
   const { showToast } = useUI()
   const [showComments, setShowComments] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
 
   const isOwnPost = user?.id === post.author.id
 
@@ -61,7 +63,7 @@ export function PostCard({
             label: 'Report post',
             icon: <Flag className="h-3.5 w-3.5" />,
             danger: true,
-            onClick: () => showToast('Report submitted for review', { variant: 'warning' }),
+            onClick: () => setReportOpen(true),
           },
         ]
       : []),
@@ -182,6 +184,14 @@ export function PostCard({
           onAddComment={(content) => onAddComment(post.id, content)}
         />
       )}
+
+      <ReportDialog
+        isOpen={reportOpen}
+        onClose={() => setReportOpen(false)}
+        targetType="post"
+        targetId={post.id}
+        targetLabel={`@${post.author.username}'s post`}
+      />
     </Card>
   )
 }

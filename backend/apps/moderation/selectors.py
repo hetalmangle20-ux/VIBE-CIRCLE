@@ -94,3 +94,46 @@ def get_moderation_actions_queryset(*, target_user_id=None):
     if target_user_id:
         qs = qs.filter(target_user_id=target_user_id)
     return qs.order_by('-created_at')
+
+
+def get_moderation_stats() -> dict:
+    """Return aggregated report counts and active restriction counts for moderators."""
+    from django.db.models import Count, Q
+    from apps.moderation.models import UserModerationState
+
+    counts = Report.objects.aggregate(
+        total_reports=Count('id'),
+        pending=Count('id', filter=Q(status=Report.STATUS_PENDING)),
+        reviewing=Count('id', filter=Q(status=Report.STATUS_REVIEWING)),
+        action_taken=Count('id', filter=Q(status=Report.STATUS_ACTION_TAKEN)),
+        dismissed=Count('id', filter=Q(status=Report.STATUS_DISMISSED)),
+        escalated=Count('id', filter=Q(status=Report.STATUS_ESCALATED)),
+    )
+    active_restrictions = UserModerationState.objects.filter(
+        status__in=[
+            UserModerationState.STATE_RESTRICTED,
+            UserModerationState.STATE_SUSPENDED,
+            UserModerationState.STATE_BANNED,
+        ]
+    ).count()
+    return {
+        **counts,
+        'active_restrictions': active_restrictions,
+    }
+
+
+def get_moderators_queryset(*, search: str = ''):
+    """Return all users with moderator or superadmin privileges."""
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+
+    User = get_user_model()
+    qs = User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)).order_by('-is_superuser', 'username')
+    cleaned = (search or '').strip()
+    if cleaned:
+        qs = qs.filter(
+            Q(username__icontains=cleaned)
+            | Q(display_name__icontains=cleaned)
+            | Q(email__icontains=cleaned)
+        )
+    return qs

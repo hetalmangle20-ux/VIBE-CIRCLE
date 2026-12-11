@@ -9,6 +9,9 @@ import { DashboardPage } from '../features/dashboard/pages/DashboardPage'
 import { ExplorePage } from '../features/explore/pages/ExplorePage'
 import { HomePage } from '../features/feed/pages/HomePage'
 import { MessagesPage } from '../features/messages/pages/MessagesPage'
+import { RoleGuard } from '../features/moderation/components/RoleGuard'
+import { ModerationDashboardPage } from '../features/moderation/pages/ModerationDashboardPage'
+import { MyReportsPage } from '../features/moderation/pages/MyReportsPage'
 import { NotificationsPage } from '../features/notifications/pages/NotificationsPage'
 import { ProfilePage } from '../features/profile/pages/ProfilePage'
 import { ReelsPage } from '../features/reels/pages/ReelsPage'
@@ -31,6 +34,15 @@ export function AppRouter() {
         <Route path={ROUTES.PROFILE_USERNAME} element={<ProfilePage />} />
         <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
         <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
+        <Route path={ROUTES.SETTINGS_REPORTS} element={<MyReportsPage />} />
+        <Route
+          path={ROUTES.ADMIN_MODERATION}
+          element={
+            <RoleGuard requiredRole="moderator">
+              <ModerationDashboardPage />
+            </RoleGuard>
+          }
+        />
 
         {/* Auth */}
         <Route path={ROUTES.LOGIN} element={<LoginPage />} />

@@ -246,3 +246,35 @@ class ModerationAPITests(APITestCase):
         hist = self.client.get(reverse('moderation-user-history', kwargs={'user_id': self.maya.id}))
         self.assertEqual(hist.data['data']['pagination']['count'], 3)
         self.assertEqual(ModerationAction.objects.filter(target_user=self.maya).count(), 3)
+
+    def test_stats_my_status_and_moderators_endpoints(self):
+        # Regular user can read own safe moderation status, cannot read stats or moderators
+        self._auth(self.maya_token)
+        my_status = self.client.get(reverse('moderation-my-status'))
+        self.assertEqual(my_status.status_code, status.HTTP_200_OK)
+        self.assertEqual(my_status.data['data']['status'], 'active')
+        self.assertTrue(my_status.data['data']['can_post'])
+        self.assertEqual(self.client.get(reverse('moderation-stats')).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get(reverse('moderation-moderators')).status_code, status.HTTP_403_FORBIDDEN)
+
+        # Moderator can read stats, cannot read SuperAdmin moderators list
+        self._auth(self.mod_token)
+        stats_res = self.client.get(reverse('moderation-stats'))
+        self.assertEqual(stats_res.status_code, status.HTTP_200_OK)
+        self.assertIn('total_reports', stats_res.data['data'])
+        self.assertIn('recent_actions', stats_res.data['data'])
+        self.assertEqual(self.client.get(reverse('moderation-moderators')).status_code, status.HTTP_403_FORBIDDEN)
+
+        # SuperAdmin can list moderators
+        self._auth(self.super_token)
+        mods_res = self.client.get(reverse('moderation-moderators'))
+        self.assertEqual(mods_res.status_code, status.HTTP_200_OK)
+        usernames = [u['username'] for u in mods_res.data['data']['results']]
+        self.assertIn('moderator', usernames)
+        self.assertIn('superadmin', usernames)
+
+        # /api/v1/auth/me/ exposes is_staff and is_superuser
+        me_res = self.client.get('/api/v1/auth/me/')
+        self.assertEqual(me_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(me_res.data['data']['is_superuser'])
+        self.assertTrue(me_res.data['data']['is_staff'])

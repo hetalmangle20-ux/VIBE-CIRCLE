@@ -12,6 +12,8 @@ from apps.moderation.permissions import IsModeratorOrSuperAdmin, IsSuperAdmin
 from apps.moderation.selectors import (
     get_moderation_actions_queryset,
     get_moderation_queue_queryset,
+    get_moderation_stats,
+    get_moderators_queryset,
     get_my_report_or_404,
     get_my_reports_queryset,
     get_report_for_moderator_or_404,
@@ -265,3 +267,78 @@ class SetModeratorRoleView(APIView):
             data={'id': str(user.id), 'username': user.username, 'is_staff': user.is_staff},
             message='Moderator role updated.',
         )
+
+
+class MyModerationStatusView(APIView):
+    """Return the authenticated user's own public-safe account restriction status."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=['Moderation'])
+    def get(self, request):
+        from apps.moderation.enforcement import sync_and_get_moderation_state
+
+        state = sync_and_get_moderation_state(request.user)
+        if state is None:
+            payload = {
+                'status': 'active',
+                'restricted_until': None,
+                'can_post': True,
+                'can_comment': True,
+                'can_message': True,
+            }
+        else:
+            payload = {
+                'status': state.status,
+                'restricted_until': state.restricted_until,
+                'can_post': state.can_post,
+                'can_comment': state.can_comment,
+                'can_message': state.can_message,
+            }
+        return success_response(
+            data=payload,
+            message='Account moderation status retrieved.',
+        )
+
+
+class ModerationStatsView(APIView):
+    """Moderator-only aggregated report and restriction metrics."""
+
+    permission_classes = [IsModeratorOrSuperAdmin]
+
+    @extend_schema(tags=['Moderation'])
+    def get(self, request):
+        stats = get_moderation_stats()
+        recent = ModerationActionSerializer(
+            get_moderation_actions_queryset()[:5], many=True
+        ).data
+        return success_response(
+            data={**stats, 'recent_actions': recent},
+            message='Moderation statistics retrieved.',
+        )
+
+
+class ModeratorsListView(APIView):
+    """SuperAdmin-only list of current moderators and superadmins."""
+
+    permission_classes = [IsSuperAdmin]
+
+    @extend_schema(tags=['Moderation'])
+    def get(self, request):
+        search = request.query_params.get('q', '')
+        qs = get_moderators_queryset(search=search)
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(qs, request)
+        data = [
+            {
+                'id': str(u.id),
+                'username': u.username,
+                'display_name': u.display_name,
+                'email': u.email,
+                'avatar_url': u.avatar_url,
+                'is_staff': u.is_staff,
+                'is_superuser': u.is_superuser,
+            }
+            for u in page
+        ]
+        return paginator.get_paginated_response(data)

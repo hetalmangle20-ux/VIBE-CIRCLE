@@ -1,10 +1,11 @@
-import { Bookmark, Film, Grid3X3, Link as LinkIcon, MapPin, Plus, Settings } from 'lucide-react'
+import { Bookmark, Film, Flag, Grid3X3, Link as LinkIcon, MapPin, Plus, Settings } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AppLayout } from '../../../components/layout/AppLayout'
 import { PageContainer } from '../../../components/layout/PageContainer'
 import { FollowButton } from '../../../components/shared/FollowButton'
 import { VerifiedBadge } from '../../../components/shared/VerifiedBadge'
+import { ReportDialog } from '../../moderation/components/ReportDialog'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { EmptyState } from '../../../components/ui/EmptyState'
@@ -51,6 +52,7 @@ export function ProfilePage() {
 
   const [activeTab, setActiveTab] = useState<ProfileTab>('posts')
   const [isEditOpen, setIsEditOpen] = useState(false)
+  const [isReportOpen, setIsReportOpen] = useState(false)
   const [previewSrc, setPreviewSrc] = useState<string | null>(null)
 
   const profileUser = useMemo(() => {
@@ -99,10 +101,17 @@ export function ProfilePage() {
                   {profileUser.username}
                 </h2>
                 {profileUser.verified && <VerifiedBadge size="md" />}
-                {isOwnProfile && (
+                {isOwnProfile ? (
                   <Link to="/settings">
                     <IconButton icon={<Settings className="h-4 w-4" />} label="Settings" size="sm" />
                   </Link>
+                ) : (
+                  <IconButton
+                    icon={<Flag className="h-4 w-4" />}
+                    label={`Report @${profileUser.username}`}
+                    size="sm"
+                    onClick={() => setIsReportOpen(true)}
+                  />
                 )}
               </div>
 
@@ -418,6 +427,14 @@ export function ProfilePage() {
         isOpen={Boolean(previewSrc)}
         src={previewSrc ?? ''}
         onClose={() => setPreviewSrc(null)}
+      />
+
+      <ReportDialog
+        isOpen={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        targetType="user"
+        targetId={profileUser.id}
+        targetLabel={`@${profileUser.username}`}
       />
     </AppLayout>
   )

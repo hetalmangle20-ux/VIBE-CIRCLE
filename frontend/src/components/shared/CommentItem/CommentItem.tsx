@@ -1,7 +1,12 @@
+import { Flag } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../../context/AuthContext'
+import { ReportDialog } from '../../../features/moderation/components/ReportDialog'
 import type { Comment } from '../../../types/post'
 import { formatRelativeTime } from '../../../utils/formatDate'
 import { Avatar } from '../../ui/Avatar'
+import { IconButton } from '../../ui/IconButton'
 import { VerifiedBadge } from '../VerifiedBadge'
 
 export interface CommentItemProps {
@@ -9,6 +14,10 @@ export interface CommentItemProps {
 }
 
 export function CommentItem({ comment }: CommentItemProps) {
+  const { user } = useAuth()
+  const [reportOpen, setReportOpen] = useState(false)
+  const isOwnComment = user?.id === comment.author.id
+
   return (
     <div className="flex items-start gap-2.5">
       <Link to={`/profile/${comment.author.username}`} className="shrink-0 mt-0.5">
@@ -23,14 +32,32 @@ export function CommentItem({ comment }: CommentItemProps) {
             <span>{comment.author.displayName}</span>
             {comment.author.verified && <VerifiedBadge />}
           </Link>
-          <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-            {formatRelativeTime(comment.createdAt)}
-          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            <span className="text-[11px] text-[var(--text-muted)]">
+              {formatRelativeTime(comment.createdAt)}
+            </span>
+            {!isOwnComment && (
+              <IconButton
+                icon={<Flag className="h-3 w-3" />}
+                label="Report comment"
+                size="sm"
+                onClick={() => setReportOpen(true)}
+              />
+            )}
+          </div>
         </div>
         <p className="mt-1 text-xs text-[var(--text-secondary)] leading-relaxed break-words">
           {comment.content}
         </p>
       </div>
+
+      <ReportDialog
+        isOpen={reportOpen}
+        onClose={() => setReportOpen(false)}
+        targetType="post_comment"
+        targetId={comment.id}
+        targetLabel={`@${comment.author.username}'s comment`}
+      />
     </div>
   )
 }

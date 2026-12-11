@@ -1,6 +1,6 @@
-import { Bell, Link2, LogOut, Palette, Shield, User } from 'lucide-react'
+import { Bell, Flag, Link2, LogOut, Palette, Shield, User } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { AppLayout } from '../../../components/layout/AppLayout'
 import { PageContainer } from '../../../components/layout/PageContainer'
 import { Button } from '../../../components/ui/Button'
@@ -17,12 +17,15 @@ import { useUI } from '../../../context/UIContext'
 import { useLocalStorage } from '../../../hooks/useLocalStorage'
 import type { ThemePreset } from '../../../types/common'
 import { STORAGE_KEYS } from '../../../utils/constants'
+import { AccountSafetyBanner } from '../../moderation/components/AccountSafetyBanner'
+import { MyReportsSection } from '../../moderation/components/MyReportsSection'
 
-type SettingsTab = 'account' | 'privacy' | 'notifications' | 'appearance' | 'security'
+type SettingsTab = 'account' | 'privacy' | 'safety' | 'notifications' | 'appearance' | 'security'
 
 const SETTINGS_TABS: TabItem<SettingsTab>[] = [
   { id: 'account', label: 'Account', icon: <User className="h-4 w-4" /> },
   { id: 'privacy', label: 'Privacy', icon: <Shield className="h-4 w-4" /> },
+  { id: 'safety', label: 'Safety & Reports', icon: <Flag className="h-4 w-4" /> },
   { id: 'notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
   { id: 'appearance', label: 'Appearance', icon: <Palette className="h-4 w-4" /> },
   { id: 'security', label: 'Security', icon: <Link2 className="h-4 w-4" /> },
@@ -268,6 +271,28 @@ export function SettingsPage() {
             </Card>
           </div>
         )}
+        {activeTab === 'safety' && (
+          <div className="space-y-5 max-w-2xl">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                  Safety &amp; Submitted Reports
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  View your account standing and track reports you have submitted.
+                </p>
+              </div>
+              <Link to="/settings/reports">
+                <Button variant="secondary" size="sm">
+                  Full Reports View
+                </Button>
+              </Link>
+            </div>
+            <AccountSafetyBanner enabled={Boolean(user)} />
+            <MyReportsSection enabled={Boolean(user)} />
+          </div>
+        )}
+
       </PageContainer>
 
       <ConfirmationDialog

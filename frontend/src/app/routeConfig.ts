@@ -10,6 +10,8 @@ export const ROUTES = {
   PROFILE_USERNAME: '/profile/:username',
   DASHBOARD: '/dashboard',
   SETTINGS: '/settings',
+  SETTINGS_REPORTS: '/settings/reports',
+  ADMIN_MODERATION: '/admin/moderation',
   LOGIN: '/login',
   REGISTER: '/register',
   FORGOT_PASSWORD: '/forgot-password',

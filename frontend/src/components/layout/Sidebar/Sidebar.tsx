@@ -9,6 +9,7 @@ import {
   PlusSquare,
   Search,
   Settings,
+  ShieldAlert,
   User,
 } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
@@ -43,9 +44,13 @@ export function Sidebar({
   unreadNotifications = 3,
   unreadMessages = 2,
 }: SidebarProps) {
-  const { user, logout } = useAuth()
+  const { user, isModerator, logout } = useAuth()
   const { showToast } = useUI()
   const navigate = useNavigate()
+
+  const navItems = isModerator
+    ? [...NAV_ITEMS, { to: '/admin/moderation', label: 'Moderation', icon: ShieldAlert }]
+    : NAV_ITEMS
 
   const handleLogout = () => {
     logout()
@@ -84,7 +89,7 @@ export function Sidebar({
 
         {/* Nav Links */}
         <nav aria-label="Main navigation" className="space-y-1.5">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon
             const badge =
               item.badgeKey === 'notifications'

@@ -95,3 +95,11 @@
 - Integrated `EnforcedJWTAuthentication`, service-level restriction checks (`posts`, `reels`, `stories`, `messaging`, `accounts`), and `ScopedRateThrottle` on sensitive endpoints.
 - Endpoints under `/api/v1/moderation/`: user reporting (`reports/`, `reports/my/`), moderator queue (`queue/`, `reports/{id}/`, `assign/`, `resolve/`, `dismiss/`, `escalate/`), actions & audit history (`actions/`, `users/{id}/history/`), SuperAdmin role management (`users/{id}/role/`).
 - `docs/MODERATION_API.md`, `docs/MODERATION_FRONTEND_MAPPING.md`, `docs/MODERATION_ARCHITECTURE.md`, `docs/MODERATION_SECURITY_AUDIT.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
+
+## [Phase 12] - 2026-12-11
+### Added
+- **Frontend API Client & Auth Role Sync:** `frontend/src/services/api/apiClient.ts` (JWT Bearer auth, single-flight refresh, standardized error parsing, cache clear events), `AuthContext` `/auth/me/` hydration for `isModerator` and `isSuperAdmin`.
+- **User Reporting & Safety UI:** `ReportDialog`, `ReportStatusBadge`, `MyReportsSection`, `MyReportsPage` (`/settings/reports`), `AccountSafetyBanner`, integrated into `PostCard`, `CommentItem`, `ProfilePage`, `ReelsPage`, and `SettingsPage` (`Safety & Reports` tab).
+- **Admin Moderation Dashboard (`/admin/moderation`):** `RoleGuard`, `ModerationDashboardPage`, `ModerationFilters`, `ModerationQueueTable`, `ReportDetailsPanel`, `ModerationActionDialog`, `ModerationHistoryTimeline`, `ModeratorManagementPanel`, and role-gated `Sidebar` navigation.
+- **Minimal Backend Additions:** Exposed `is_staff`/`is_superuser` on `UserSummarySerializer`; added `GET /api/v1/moderation/stats/`, `GET /api/v1/moderation/status/me/`, `GET /api/v1/moderation/moderators/`, and `assigned_moderator` filter on `ReportFilter`.
+- **Frontend Testing & Docs:** Configured Vitest + React Testing Library (`frontend/vitest.config.ts`, `moderation.test.tsx` with 8 passing tests); created `docs/MODERATION_UI_IMPLEMENTATION.md` and updated `docs/MODERATION_FRONTEND_MAPPING.md`, `docs/MODERATION_API.md`, `docs/PHASE_PROGRESS.md`, `docs/DEVELOPMENT_SETUP.md`.

@@ -32,9 +32,11 @@ export function LoginPage() {
     setError('')
     setIsLoading(true)
     try {
-      await login(email)
+      await login(email, password)
       showToast('Welcome back to VIBE-CIRCLE!', { variant: 'success' })
       navigate('/')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to sign in. Please try again.')
     } finally {
       setIsLoading(false)
     }
