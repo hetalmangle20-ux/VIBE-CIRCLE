@@ -5,6 +5,8 @@ import { LoginPage } from '../features/auth/pages/LoginPage'
 import { RegisterPage } from '../features/auth/pages/RegisterPage'
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage'
 import { CreatePostPage } from '../features/create/pages/CreatePostPage'
+import { CommunitiesPage } from '../features/communities/pages/CommunitiesPage'
+import { CommunityDetailPage } from '../features/communities/pages/CommunityDetailPage'
 import { DashboardPage } from '../features/dashboard/pages/DashboardPage'
 import { ExplorePage } from '../features/explore/pages/ExplorePage'
 import { HomePage } from '../features/feed/pages/HomePage'
@@ -28,6 +30,8 @@ export function AppRouter() {
         <Route path={ROUTES.SEARCH} element={<SearchPage />} />
         <Route path={ROUTES.REELS} element={<ReelsPage />} />
         <Route path={ROUTES.MESSAGES} element={<MessagesPage />} />
+        <Route path={ROUTES.COMMUNITIES} element={<CommunitiesPage />} />
+        <Route path={ROUTES.COMMUNITY_DETAIL} element={<CommunityDetailPage />} />
         <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
         <Route path={ROUTES.CREATE} element={<CreatePostPage />} />
         <Route path={ROUTES.PROFILE} element={<ProfilePage />} />

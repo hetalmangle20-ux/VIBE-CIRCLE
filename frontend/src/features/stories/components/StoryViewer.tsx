@@ -1,8 +1,12 @@
-import { X } from 'lucide-react'
-import { useEffect, useRef, useState, type TouchEvent } from 'react'
+import { Flag, Send, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react'
 import { Avatar } from '../../../components/ui/Avatar'
 import { IconButton } from '../../../components/ui/IconButton'
+import { useAuth } from '../../../context/AuthContext'
+import { useUI } from '../../../context/UIContext'
 import { formatRelativeTime } from '../../../utils/formatDate'
+import { ReportDialog } from '../../moderation/components/ReportDialog'
+import { storyService } from '../services/storyService'
 import type { StoryGroup } from '../types/story.types'
 
 interface StoryViewerProps {
@@ -10,28 +14,40 @@ interface StoryViewerProps {
   initialGroupIndex: number
   onClose: () => void
   onMarkSeen: (storyId: string) => void
+  onDeleted?: () => void
 }
+
+const STORY_REACTIONS = ['🔥', '💜', '🙌', '😍']
 
 export function StoryViewer({
   stories,
   initialGroupIndex,
   onClose,
   onMarkSeen,
+  onDeleted,
 }: StoryViewerProps) {
+  const { user, isAuthenticated } = useAuth()
+  const { showToast } = useUI()
   const [groupIndex, setGroupIndex] = useState(initialGroupIndex)
   const [slideIndex, setSlideIndex] = useState(0)
   const [direction, setDirection] = useState<'next' | 'prev'>('next')
   const [outgoingSlide, setOutgoingSlide] = useState<{ key: string; url: string } | null>(null)
+  const [replyText, setReplyText] = useState('')
+  const [reportOpen, setReportOpen] = useState(false)
   const touchStartXRef = useRef<number | null>(null)
 
   const currentGroup = stories[groupIndex]
   const currentSlide = currentGroup?.slides[slideIndex]
+  const isOwnStory = Boolean(user && currentGroup && user.id === currentGroup.user.id)
 
   useEffect(() => {
     if (currentGroup) {
       onMarkSeen(currentGroup.id)
     }
-  }, [currentGroup, onMarkSeen])
+    if (currentSlide && isAuthenticated) {
+      void storyService.markStoryViewed(currentSlide.id).catch(() => {})
+    }
+  }, [currentGroup, currentSlide, onMarkSeen, isAuthenticated])
 
   const transitionTo = (nextGroupIdx: number, nextSlideIdx: number, dir: 'next' | 'prev') => {
     if (currentGroup && currentSlide) {
@@ -96,6 +112,7 @@ export function StoryViewer({
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
+      if (reportOpen) return
       if (e.key === 'Escape') onClose()
       if (e.key === 'ArrowRight') goNext()
       if (e.key === 'ArrowLeft') goPrev()
@@ -106,106 +123,186 @@ export function StoryViewer({
 
   if (!currentGroup || !currentSlide) return null
 
+  const handleReply = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!replyText.trim()) return
+    try {
+      await storyService.replyToStory(currentSlide.id, replyText.trim())
+      setReplyText('')
+      showToast('Reply sent', { variant: 'success' })
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to send reply.', { variant: 'error' })
+    }
+  }
+
+  const handleDelete = async () => {
+    try {
+      await storyService.deleteStory(currentSlide.id)
+      showToast('Story deleted', { variant: 'info' })
+      onDeleted?.()
+      onClose()
+    } catch {
+      showToast('Unable to delete story', { variant: 'error' })
+    }
+  }
+
+  const enterAnimationClass =
+    direction === 'next' ? 'animate-story-slide-next' : 'animate-story-slide-prev'
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 backdrop-blur-md p-3 sm:p-6 animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={`Story by ${currentGroup.user.displayName}`}
-      onClick={onClose}
+      aria-label={`${currentGroup.user.displayName}'s story`}
     >
       <div
+        className="relative h-[88dvh] max-h-[760px] w-full max-w-md overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-[var(--border-default)] shadow-[var(--shadow-modal)]"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative w-full max-w-md h-[82dvh] max-h-[720px] rounded-2xl overflow-hidden bg-[var(--bg-card)] border border-[var(--border-default)] shadow-2xl flex flex-col select-none"
-        onClick={(e) => e.stopPropagation()}
       >
-        {/* Progress bars */}
-        <div className="absolute top-3 inset-x-3 z-30 flex gap-1.5 pointer-events-none">
+        {outgoingSlide && (
+          <img
+            key={`out-${outgoingSlide.key}`}
+            src={outgoingSlide.url}
+            alt="Previous story slide"
+            className="absolute inset-0 h-full w-full object-cover pointer-events-none"
+          />
+        )}
+
+        {currentSlide.mediaType === 'video' ? (
+          <video
+            key={`in-${currentGroup.id}-${currentSlide.id}`}
+            src={currentSlide.mediaUrl}
+            autoPlay
+            playsInline
+            muted
+            className={`absolute inset-0 h-full w-full object-cover ${enterAnimationClass}`}
+          />
+        ) : (
+          <img
+            key={`in-${currentGroup.id}-${currentSlide.id}`}
+            src={currentSlide.mediaUrl}
+            alt={currentSlide.caption ?? 'Story'}
+            className={`absolute inset-0 h-full w-full object-cover ${enterAnimationClass}`}
+          />
+        )}
+
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/80 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/85 to-transparent pointer-events-none" />
+
+        <div className="absolute top-3 inset-x-3 flex gap-1.5 z-10">
           {currentGroup.slides.map((slide, idx) => (
-            <div
-              key={slide.id}
-              className="h-1 flex-1 rounded-full bg-white/25 overflow-hidden"
-            >
+            <div key={slide.id} className="h-1 flex-1 rounded-full bg-white/25 overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  idx <= slideIndex ? 'w-full bg-white' : 'w-0'
+                className={`h-full rounded-full bg-white transition-all ${
+                  idx < slideIndex ? 'w-full' : idx === slideIndex ? 'w-full' : 'w-0'
                 }`}
               />
             </div>
           ))}
         </div>
 
-        {/* Header */}
-        <div className="absolute top-7 inset-x-3 z-30 flex items-center justify-between">
+        <div className="absolute top-6 inset-x-4 flex items-center justify-between z-10">
           <div className="flex items-center gap-2.5">
-            <Avatar
-              src={currentGroup.user.avatar}
-              name={currentGroup.user.displayName}
-              size="sm"
-            />
+            <Avatar src={currentGroup.user.avatar} name={currentGroup.user.displayName} size="sm" />
             <div>
-              <p className="text-xs font-semibold text-white drop-shadow">
-                {currentGroup.user.displayName}
-              </p>
-              <p className="text-[11px] text-white/75 drop-shadow">
+              <p className="text-xs font-semibold text-white">{currentGroup.user.displayName}</p>
+              <p className="text-[11px] text-white/70">
                 {formatRelativeTime(currentSlide.createdAt)}
               </p>
             </div>
           </div>
-          <IconButton
-            icon={<X className="h-4 w-4 text-white" />}
-            label="Close story"
-            onClick={onClose}
-            className="bg-black/40 hover:bg-black/60"
-          />
+          <div className="flex items-center gap-1">
+            {isOwnStory ? (
+              <IconButton
+                icon={<Trash2 className="h-4 w-4 text-white" />}
+                label="Delete story"
+                onClick={() => void handleDelete()}
+                className="bg-black/40 hover:bg-black/60"
+              />
+            ) : (
+              <IconButton
+                icon={<Flag className="h-4 w-4 text-white" />}
+                label="Report story"
+                onClick={() => setReportOpen(true)}
+                className="bg-black/40 hover:bg-black/60"
+              />
+            )}
+            <IconButton
+              icon={<X className="h-4 w-4 text-white" />}
+              label="Close story viewer"
+              onClick={onClose}
+              className="bg-black/40 hover:bg-black/60"
+            />
+          </div>
         </div>
 
-        {/* Animated Outgoing & Incoming Slide Images */}
-        {outgoingSlide && (
-          <img
-            key={`${outgoingSlide.key}-out`}
-            src={outgoingSlide.url}
-            alt="Previous story"
-            className={`absolute inset-0 h-full w-full object-cover pointer-events-none ${
-              direction === 'next' ? 'animate-story-out-next' : 'animate-story-out-prev'
-            }`}
-          />
-        )}
-        <img
-          key={`${currentGroup.id}-${currentSlide.id}`}
-          src={currentSlide.mediaUrl}
-          alt={currentSlide.caption ?? 'Story'}
-          className={`h-full w-full object-cover ${
-            outgoingSlide
-              ? direction === 'next'
-                ? 'animate-story-in-next'
-                : 'animate-story-in-prev'
-              : ''
-          }`}
-        />
-
-        {/* Full-height Left / Right click zones for one-by-one slide navigation */}
         <button
           type="button"
+          aria-label="Previous story"
           onClick={goPrev}
-          aria-label="Previous story slide"
-          className="absolute inset-y-0 left-0 w-1/2 z-10 cursor-pointer focus:outline-none"
+          className="absolute inset-y-20 left-0 w-1/3 cursor-pointer"
         />
         <button
           type="button"
+          aria-label="Next story"
           onClick={goNext}
-          aria-label="Next story slide"
-          className="absolute inset-y-0 right-0 w-1/2 z-10 cursor-pointer focus:outline-none"
+          className="absolute inset-y-20 right-0 w-2/3 cursor-pointer"
         />
 
-        {/* Caption */}
-        {currentSlide.caption && (
-          <div className="absolute bottom-0 inset-x-0 z-20 pointer-events-none bg-gradient-to-t from-black/85 via-black/40 to-transparent p-5 pt-12">
-            <p className="text-sm text-white leading-relaxed">{currentSlide.caption}</p>
-          </div>
-        )}
+        <div className="absolute bottom-4 inset-x-4 z-10 space-y-2.5">
+          {currentSlide.caption && (
+            <p className="text-sm text-white leading-relaxed drop-shadow">
+              {currentSlide.caption}
+            </p>
+          )}
+          {!isOwnStory && isAuthenticated && (
+            <div className="flex items-center gap-2">
+              <form onSubmit={handleReply} className="flex-1 flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder="Reply to story..."
+                  className="h-9 flex-1 rounded-full bg-black/50 border border-white/25 px-3 text-xs text-white placeholder:text-white/60 focus:outline-none focus:border-white"
+                />
+                <IconButton
+                  type="submit"
+                  icon={<Send className="h-3.5 w-3.5 text-white" />}
+                  label="Send reply"
+                  className="bg-white/20 hover:bg-white/30"
+                />
+              </form>
+              <div className="flex items-center gap-1">
+                {STORY_REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() =>
+                      void storyService
+                        .reactToStory(currentSlide.id, emoji)
+                        .then(() => showToast(`Reacted ${emoji}`, { variant: 'success' }))
+                        .catch(() => {})
+                    }
+                    className="h-8 w-8 rounded-full bg-black/45 hover:bg-black/70 text-sm cursor-pointer"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
+
+      <ReportDialog
+        isOpen={reportOpen}
+        onClose={() => setReportOpen(false)}
+        targetType="story"
+        targetId={currentSlide.id}
+        targetLabel={`@${currentGroup.user.username}'s story`}
+      />
     </div>
   )
 }

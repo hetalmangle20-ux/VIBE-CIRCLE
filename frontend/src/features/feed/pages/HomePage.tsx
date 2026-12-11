@@ -1,5 +1,5 @@
 import { Sparkles } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { AppLayout } from '../../../components/layout/AppLayout'
 import { PageContainer } from '../../../components/layout/PageContainer'
 import { PostCard } from '../../../components/shared/PostCard'
@@ -9,7 +9,6 @@ import { EmptyState } from '../../../components/ui/EmptyState'
 import { ErrorState } from '../../../components/ui/ErrorState'
 import { Skeleton } from '../../../components/ui/Skeleton'
 import { Tabs, type TabItem } from '../../../components/ui/Tabs'
-import { useAuth } from '../../../context/AuthContext'
 import { StoriesBar } from '../../stories/components/StoriesBar'
 import { useFeed } from '../hooks/useFeed'
 import type { FeedTab } from '../types/feed.types'
@@ -20,29 +19,24 @@ const FEED_TABS: TabItem<FeedTab>[] = [
 ]
 
 export function HomePage() {
-  const { user, followingIds } = useAuth()
+  const [activeTab, setActiveTab] = useState<FeedTab>('for-you')
+  const apiTab = activeTab === 'following' ? 'following' : 'for_you'
   const {
     posts,
+    hasMore,
     isLoading,
+    isLoadingMore,
     error,
     reload,
+    loadMore,
     toggleLike,
     toggleBookmark,
+    loadComments,
     addComment,
+    editPost,
     deletePost,
-  } = useFeed()
-  const [activeTab, setActiveTab] = useState<FeedTab>('for-you')
-  const [visibleCount, setVisibleCount] = useState(4)
-
-  const filteredPosts = useMemo(() => {
-    if (activeTab === 'for-you') return posts
-    return posts.filter(
-      (post) => followingIds.includes(post.author.id) || post.author.id === user?.id,
-    )
-  }, [posts, activeTab, followingIds, user?.id])
-
-  const visiblePosts = filteredPosts.slice(0, visibleCount)
-  const hasMore = visibleCount < filteredPosts.length
+    sharePost,
+  } = useFeed(apiTab)
 
   return (
     <AppLayout title="Home Feed" showRightSidebar hideDesktopHeader>
@@ -52,10 +46,7 @@ export function HomePage() {
         <Tabs
           items={FEED_TABS}
           activeId={activeTab}
-          onChange={(tab) => {
-            setActiveTab(tab)
-            setVisibleCount(4)
-          }}
+          onChange={(tab) => setActiveTab(tab)}
         />
 
         {isLoading && (
@@ -78,26 +69,31 @@ export function HomePage() {
 
         {!isLoading && error && <ErrorState message={error} onRetry={reload} />}
 
-        {!isLoading && !error && visiblePosts.length === 0 && (
+        {!isLoading && !error && posts.length === 0 && (
           <EmptyState
-            icon={<Sparkles className="h-6 w-6" />}
-            title="Your Following feed is quiet"
-            description="Follow more creators in Explore or switch to For You to discover trending posts."
-            actionLabel="Switch to For You"
-            onAction={() => setActiveTab('for-you')}
+            icon={<Sparkles className="h-5 w-5" />}
+            title="No posts in this feed yet"
+            description={
+              activeTab === 'following'
+                ? 'Follow creators to see their latest posts here.'
+                : 'Be the first to share a post with the community.'
+            }
           />
         )}
 
-        {!isLoading && !error && visiblePosts.length > 0 && (
-          <div className="space-y-5">
-            {visiblePosts.map((post) => (
+        {!isLoading && !error && posts.length > 0 && (
+          <div className="space-y-4">
+            {posts.map((post) => (
               <PostCard
                 key={post.id}
                 post={post}
                 onToggleLike={toggleLike}
                 onToggleBookmark={toggleBookmark}
                 onAddComment={addComment}
+                onLoadComments={loadComments}
+                onEditPost={editPost}
                 onDeletePost={deletePost}
+                onSharePost={sharePost}
               />
             ))}
 
@@ -105,7 +101,9 @@ export function HomePage() {
               <div className="flex justify-center pt-2">
                 <Button
                   variant="secondary"
-                  onClick={() => setVisibleCount((prev) => prev + 3)}
+                  size="sm"
+                  isLoading={isLoadingMore}
+                  onClick={() => void loadMore()}
                 >
                   Load more posts
                 </Button>

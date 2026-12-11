@@ -43,7 +43,7 @@ npm install
 npm run dev
 npm test
 ```
-Vite proxies `/api/*` requests to `http://127.0.0.1:8000`. Optional `VITE_API_BASE_URL` overrides the `/api/v1` base path.
+Vite proxies `/api/*` requests to `http://127.0.0.1:8000`. Optional `VITE_API_BASE_URL` overrides the `/api/v1` base path. Messaging and unread notification badges poll REST endpoints (`10s` and `30s` intervals) because WebSocket/Redis channels are not yet enabled in development.
 
 ## Phase 1 Environment Variables
 - `JWT_ACCESS_MINUTES` (default `30`)

@@ -11,11 +11,15 @@ import {
   Settings,
   ShieldAlert,
   User,
+  Users,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import logoIcon from '../../../assets/images/vibe-circle-icon-128.png'
 import { useAuth } from '../../../context/AuthContext'
 import { useUI } from '../../../context/UIContext'
+import { messagingService } from '../../../features/messages/services/messagingService'
+import { notificationService } from '../../../features/notifications/services/notificationService'
 import { Avatar } from '../../ui/Avatar'
 
 interface SidebarProps {
@@ -31,6 +35,7 @@ const NAV_ITEMS = [
   { to: '/search', label: 'Search', icon: Search },
   { to: '/reels', label: 'Reels', icon: Film },
   { to: '/messages', label: 'Messages', icon: MessageCircle, badgeKey: 'messages' as const },
+  { to: '/communities', label: 'Communities', icon: Users },
   { to: '/notifications', label: 'Notifications', icon: Bell, badgeKey: 'notifications' as const },
   { to: '/create', label: 'Create', icon: PlusSquare },
   { to: '/profile', label: 'Profile', icon: User },
@@ -41,12 +46,38 @@ const NAV_ITEMS = [
 export function Sidebar({
   onNavigate,
   collapsible = false,
-  unreadNotifications = 3,
-  unreadMessages = 2,
+  unreadNotifications: propUnreadNotifs,
+  unreadMessages: propUnreadMsgs,
 }: SidebarProps) {
-  const { user, isModerator, logout } = useAuth()
+  const { user, isAuthenticated, isModerator, logout } = useAuth()
   const { showToast } = useUI()
   const navigate = useNavigate()
+  const [liveNotifs, setLiveNotifs] = useState(0)
+  const [liveMsgs, setLiveMsgs] = useState(0)
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setLiveNotifs(0)
+      setLiveMsgs(0)
+      return
+    }
+    const fetchCounts = () => {
+      void notificationService
+        .getUnreadCount()
+        .then((res) => setLiveNotifs(res.unread_count))
+        .catch(() => {})
+      void messagingService
+        .getUnreadCount()
+        .then((res) => setLiveMsgs(res.unread_count))
+        .catch(() => {})
+    }
+    fetchCounts()
+    const timer = window.setInterval(fetchCounts, 30000)
+    return () => window.clearInterval(timer)
+  }, [isAuthenticated])
+
+  const unreadNotifications = propUnreadNotifs ?? liveNotifs
+  const unreadMessages = propUnreadMsgs ?? liveMsgs
 
   const navItems = isModerator
     ? [...NAV_ITEMS, { to: '/admin/moderation', label: 'Moderation', icon: ShieldAlert }]

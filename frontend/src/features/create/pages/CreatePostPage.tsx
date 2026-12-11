@@ -11,7 +11,6 @@ import { Input } from '../../../components/ui/Input'
 import { Select } from '../../../components/ui/Select'
 import { Textarea } from '../../../components/ui/Textarea'
 import { useAuth } from '../../../context/AuthContext'
-import { useUI } from '../../../context/UIContext'
 import type { PostVisibility } from '../../../types/post'
 import { extractHashtags } from '../../../utils/validators'
 import { useFeed } from '../../feed/hooks/useFeed'
@@ -25,7 +24,6 @@ const PRESET_BACKDROPS = [
 
 export function CreatePostPage() {
   const { user } = useAuth()
-  const { showToast } = useUI()
   const { createPost } = useFeed()
   const navigate = useNavigate()
 
@@ -35,39 +33,40 @@ export function CreatePostPage() {
   const [hashtagsInput, setHashtagsInput] = useState('#vibecircle #creative')
   const [location, setLocation] = useState('')
   const [visibility, setVisibility] = useState<PostVisibility>('public')
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [error, setError] = useState('')
 
   const handlePublish = async (e: FormEvent) => {
     e.preventDefault()
-    if (!caption.trim()) {
-      setError('Please write a caption before publishing.')
+    if (!caption.trim() && selectedFiles.length === 0) {
+      setError('Please write a caption or select media before publishing.')
       return
     }
     setError('')
-
-    // Simulate local upload progress
-    for (const step of [25, 60, 90, 100]) {
-      setUploadProgress(step)
-      await new Promise((r) => setTimeout(r, 120))
-    }
+    setUploadProgress(50)
 
     const parsedTags = Array.from(
       new Set([...extractHashtags(caption), ...extractHashtags(hashtagsInput)]),
     )
 
-    await createPost({
-      caption: caption.trim(),
-      hashtags: parsedTags,
-      location: location.trim() || undefined,
-      mediaUrl: mediaUrl.trim() || undefined,
-      mediaType,
-      visibility,
-    })
+    try {
+      await createPost({
+        caption: caption.trim(),
+        hashtags: parsedTags,
+        location: location.trim() || undefined,
+        mediaUrl: mediaUrl.trim() || undefined,
+        mediaType,
+        visibility,
+        files: selectedFiles,
+      })
 
-    setUploadProgress(null)
-    showToast('Published!', { description: 'Your post is now live on the feed.', variant: 'success' })
-    navigate('/')
+      setUploadProgress(100)
+      navigate('/')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to publish post.')
+      setUploadProgress(null)
+    }
   }
 
   return (
@@ -104,33 +103,29 @@ export function CreatePostPage() {
               </div>
 
               <div className="space-y-2">
-                <span className="block text-xs font-medium text-[var(--text-secondary)]">
-                  Select Sample Media (Local Demo)
-                </span>
-                <div className="grid grid-cols-4 gap-2">
-                  {PRESET_BACKDROPS.map((url) => (
-                    <button
-                      key={url}
-                      type="button"
-                      onClick={() => setMediaUrl(url)}
-                      className={`aspect-square overflow-hidden rounded-xl border-2 cursor-pointer transition-all ${
-                        mediaUrl === url
-                          ? 'border-[var(--accent-violet)] ring-2 ring-[var(--accent-violet)]/30'
-                          : 'border-transparent opacity-70 hover:opacity-100'
-                      }`}
-                    >
-                      <img src={url} alt="Preset" className="h-full w-full object-cover" />
-                    </button>
-                  ))}
-                </div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                  Upload Images or Videos (multipart)
+                </label>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*,video/*"
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files ?? [])
+                    setSelectedFiles(files)
+                    if (files[0]) {
+                      setMediaUrl(URL.createObjectURL(files[0]))
+                      setMediaType(files[0].type.startsWith('video/') ? 'video' : 'image')
+                    }
+                  }}
+                  className="block w-full text-xs text-[var(--text-secondary)] file:mr-3 file:rounded-lg file:border file:border-[var(--border-default)] file:bg-[var(--bg-elevated)] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[var(--text-primary)] hover:file:bg-[var(--bg-hover)]"
+                />
+                {selectedFiles.length > 0 && (
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {selectedFiles.length} file{selectedFiles.length === 1 ? '' : 's'} selected
+                  </p>
+                )}
               </div>
-
-              <Input
-                label="Or paste custom media URL"
-                value={mediaUrl}
-                onChange={(e) => setMediaUrl(e.target.value)}
-                placeholder="https://..."
-              />
 
               <Textarea
                 label="Caption"

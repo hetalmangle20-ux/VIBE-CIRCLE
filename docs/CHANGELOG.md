@@ -103,3 +103,18 @@
 - **Admin Moderation Dashboard (`/admin/moderation`):** `RoleGuard`, `ModerationDashboardPage`, `ModerationFilters`, `ModerationQueueTable`, `ReportDetailsPanel`, `ModerationActionDialog`, `ModerationHistoryTimeline`, `ModeratorManagementPanel`, and role-gated `Sidebar` navigation.
 - **Minimal Backend Additions:** Exposed `is_staff`/`is_superuser` on `UserSummarySerializer`; added `GET /api/v1/moderation/stats/`, `GET /api/v1/moderation/status/me/`, `GET /api/v1/moderation/moderators/`, and `assigned_moderator` filter on `ReportFilter`.
 - **Frontend Testing & Docs:** Configured Vitest + React Testing Library (`frontend/vitest.config.ts`, `moderation.test.tsx` with 8 passing tests); created `docs/MODERATION_UI_IMPLEMENTATION.md` and updated `docs/MODERATION_FRONTEND_MAPPING.md`, `docs/MODERATION_API.md`, `docs/PHASE_PROGRESS.md`, `docs/DEVELOPMENT_SETUP.md`.
+
+## [Phase 12.1] - 2026-12-11
+### Added
+- **Multipart Upload Support:** Updated `frontend/src/services/api/apiClient.ts` to support `FormData` uploads without overriding `Content-Type`.
+- **Domain Services & Full Page Integration:**
+  - `feedService.ts` + `useFeed.ts` + `HomePage.tsx` + `PostCard.tsx` + `CreatePostPage.tsx` (cursor feed, For You/Following, create/edit/delete, likes, bookmarks, comments, shares, multipart media).
+  - `storyService.ts` + `StoriesBar.tsx` + `StoryViewer.tsx` (active stories feed, upload, view tracking, reactions, replies, delete, `ReportDialog` for `story`).
+  - `profileService.ts` + `socialService` + `ProfilePage.tsx` + `FollowButton.tsx` (own/public/private profiles, avatar/cover upload, followers/following, follow requests, block/unblock).
+  - `reelService.ts` + `ReelsPage.tsx` (cursor feed, view tracking, likes, bookmarks, shares, comments, reel upload & delete).
+  - `messagingService.ts` + `MessagesPage.tsx` (conversations, folders, 1:1 creation, REST 10s polling, text + multipart attachments, reactions, delete-for-self, `ReportDialog` for `message`).
+  - `communityService.ts` + `CommunitiesPage.tsx` + `CommunityDetailPage.tsx` (`/communities`, `/communities/:slug`, create, join/leave, requests, member moderation, community posts, `ReportDialog` for `community`).
+  - `notificationService.ts` + `NotificationsPage.tsx` + `Sidebar.tsx` (live unread counts, filters, mark read/all read, delete, preferences).
+  - `searchService.ts` + `SearchPage.tsx` + `ExplorePage.tsx` (global search, discovery feed, trending hashtags, recent searches).
+  - `SettingsPage.tsx` (Account, Privacy, Blocked Users, Notification Preferences, Change Password).
+- **Tests & Docs:** Added `frontend/src/features/__tests__/integration.test.tsx` (15/15 total Vitest tests passing) and `docs/FRONTEND_API_INTEGRATION_AUDIT.md`.

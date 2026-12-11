@@ -4,6 +4,8 @@ export const ROUTES = {
   SEARCH: '/search',
   REELS: '/reels',
   MESSAGES: '/messages',
+  COMMUNITIES: '/communities',
+  COMMUNITY_DETAIL: '/communities/:slug',
   NOTIFICATIONS: '/notifications',
   CREATE: '/create',
   PROFILE: '/profile',
