@@ -2,10 +2,10 @@ import { MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../context/AuthContext'
 import { MOCK_USERS } from '../../../services/mock/mockData'
-import { Avatar } from '../../ui/Avatar'
-import { AvatarGroup } from '../../ui/AvatarGroup'
 import { FollowButton } from '../../shared/FollowButton'
 import { VerifiedBadge } from '../../shared/VerifiedBadge'
+import { Avatar } from '../../ui/Avatar'
+import { AvatarGroup } from '../../ui/AvatarGroup'
 
 export function RightSidebar() {
   const { user } = useAuth()
@@ -17,12 +17,13 @@ export function RightSidebar() {
   }))
 
   return (
-    <aside className="flex h-full w-full max-w-[330px] flex-col justify-between py-8 px-4">
-      <div className="space-y-6">
+    <aside className="flex min-h-full w-full max-w-[330px] flex-col justify-between px-4 py-10">
+      {/* Centered main block with proper spacing */}
+      <div className="my-auto space-y-7">
         {/* Current User Switcher Row */}
         {user && (
-          <div className="flex items-center justify-between gap-3">
-            <Link to="/profile" className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center justify-between gap-4">
+            <Link to="/profile" className="flex items-center gap-3.5 min-w-0">
               <Avatar src={user.avatar} name={user.displayName} size="md" />
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
@@ -41,7 +42,7 @@ export function RightSidebar() {
         )}
 
         {/* Suggested for you */}
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold text-[var(--text-secondary)]">Suggested for you</h2>
             <Link
@@ -52,9 +53,9 @@ export function RightSidebar() {
             </Link>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-4">
             {suggestedCreators.map((creator) => (
-              <div key={creator.id} className="flex items-center justify-between gap-3">
+              <div key={creator.id} className="flex items-center justify-between gap-3.5">
                 <Link
                   to={`/profile/${creator.username}`}
                   className="flex items-center gap-3 min-w-0"
@@ -84,7 +85,7 @@ export function RightSidebar() {
         </div>
 
         {/* Footer links */}
-        <div className="pt-2 space-y-2 text-[11px] text-[var(--text-muted)] leading-relaxed">
+        <div className="pt-2 space-y-2.5 text-[11px] text-[var(--text-muted)] leading-relaxed">
           <p className="flex flex-wrap gap-x-1.5 gap-y-0.5">
             <Link to="/explore" className="hover:underline">About</Link> ·
             <Link to="/settings" className="hover:underline">Help</Link> ·
