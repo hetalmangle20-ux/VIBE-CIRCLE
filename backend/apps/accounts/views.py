@@ -1,6 +1,7 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
@@ -41,6 +42,8 @@ class RegisterView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_register'
 
     @extend_schema(request=RegisterSerializer, responses={201: UserSummarySerializer}, tags=['Auth'])
     def post(self, request):
@@ -58,6 +61,8 @@ class LoginView(APIView):
     """Authenticate user with email and password and issue JWT tokens."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_login'
 
     @extend_schema(request=LoginSerializer, responses={200: UserSummarySerializer}, tags=['Auth'])
     def post(self, request):
@@ -170,6 +175,8 @@ class ForgotPasswordView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_password_reset'
 
     @extend_schema(request=ForgotPasswordSerializer, tags=['Auth'])
     def post(self, request):

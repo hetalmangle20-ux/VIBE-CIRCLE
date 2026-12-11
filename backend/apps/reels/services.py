@@ -92,6 +92,9 @@ def create_reel(
     allow_comments: bool = True,
 ) -> Reel:
     """Validate media uploads, store files, and create a new Reel."""
+    from apps.moderation.enforcement import assert_user_can_post
+    assert_user_can_post(user)
+
     try:
         validate_video_file(video_file)
     except DjangoValidationError as exc:
@@ -263,6 +266,9 @@ def record_reel_view(
 @transaction.atomic
 def add_reel_comment(*, reel: Reel, user, content: str, parent_comment_id=None) -> ReelComment:
     """Add a comment or reply on a reel if comments are enabled."""
+    from apps.moderation.enforcement import assert_user_can_comment
+    assert_user_can_comment(user)
+
     if not reel.allow_comments:
         raise exceptions.PermissionDenied('Comments are disabled for this reel.')
 

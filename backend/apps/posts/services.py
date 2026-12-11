@@ -136,6 +136,9 @@ def create_post(
     community=None,
 ) -> Post:
     """Create a text, image, video, or multi-media post."""
+    from apps.moderation.enforcement import assert_user_can_post
+    assert_user_can_post(user)
+
     cleaned_content = content.strip()
     media_files = media_files or []
 
@@ -321,6 +324,9 @@ def record_post_share(*, post: Post, user=None) -> int:
 @transaction.atomic
 def add_post_comment(*, post: Post, user, content: str, parent_comment_id=None) -> PostComment:
     """Add a comment or reply on a post if comments are enabled."""
+    from apps.moderation.enforcement import assert_user_can_comment
+    assert_user_can_comment(user)
+
     if not post.allow_comments:
         raise exceptions.PermissionDenied('Comments are disabled for this post.')
 

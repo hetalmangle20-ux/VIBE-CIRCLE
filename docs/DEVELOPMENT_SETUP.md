@@ -89,3 +89,8 @@ python manage.py reconcile_social_counts
 ## Phase 10 — Search & Discovery Notes
 - Search queries are limited to 100 characters and run via Django ORM against MySQL/MariaDB without external search services.
 - Recent searches are stored per-user in `search_recent_search` (capped at 20 entries per user).
+
+## Phase 11 — Moderation & Rate Limit Environment Variables
+- `THROTTLE_ANON` (default `60/minute`), `THROTTLE_USER` (default `240/minute`)
+- `THROTTLE_AUTH_LOGIN` (default `20/minute`), `THROTTLE_AUTH_REGISTER` (default `10/minute`)
+- `THROTTLE_AUTH_RESET` (default `10/minute`), `THROTTLE_MODERATION_REPORT` (default `20/hour`)

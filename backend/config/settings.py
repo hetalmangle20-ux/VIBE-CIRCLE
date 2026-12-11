@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'apps.communities',
     'apps.notifications',
     'apps.search',
+    'apps.moderation',
     'api',
 ]
 
@@ -187,7 +188,7 @@ CORS_ALLOW_CREDENTIALS = True
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'apps.moderation.authentication.EnforcedJWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -206,8 +207,12 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.UserRateThrottle',
     ],
     'DEFAULT_THROTTLE_RATES': {
-        'anon': '60/minute',
-        'user': '240/minute',
+        'anon': os.getenv('THROTTLE_ANON', '60/minute'),
+        'user': os.getenv('THROTTLE_USER', '240/minute'),
+        'auth_login': os.getenv('THROTTLE_AUTH_LOGIN', '20/minute'),
+        'auth_register': os.getenv('THROTTLE_AUTH_REGISTER', '10/minute'),
+        'auth_password_reset': os.getenv('THROTTLE_AUTH_RESET', '10/minute'),
+        'moderation_report': os.getenv('THROTTLE_MODERATION_REPORT', '20/hour'),
     },
 }
 

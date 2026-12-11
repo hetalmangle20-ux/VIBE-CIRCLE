@@ -68,6 +68,9 @@ def authenticate_user(*, email: str, password: str) -> tuple[User, dict[str, str
             'This account has been deactivated. Reactivate it to sign in.'
         )
 
+    from apps.moderation.enforcement import assert_user_not_suspended_or_banned
+    assert_user_not_suspended_or_banned(user)
+
     user.last_login = timezone.now()
     user.save(update_fields=['last_login', 'updated_at'])
     tokens = generate_jwt_tokens_for_user(user)

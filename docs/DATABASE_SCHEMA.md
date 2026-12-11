@@ -237,3 +237,16 @@ Composite Index: `idx_profile_priv_verif (is_private, is_verified)`.
 - `id` (UUID PK), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `query` (`varchar(120)`), `normalized_query` (`varchar(120)`, indexed), `created_at`, `updated_at`.
 - Unique: `uq_search_recent_user_query (user_id, normalized_query)`.
 - Index: `idx_search_recent_user_upd (user_id, updated_at)`.
+
+## Phase 11 — `apps.moderation`
+
+### 42. `moderation_report` (`apps.moderation.models.Report`)
+- `id` (UUID PK), `reporter_id` (FK -> `accounts_user.id`, `CASCADE`), `reported_user_id` (FK -> `accounts_user.id`, `SET_NULL`, nullable), `target_type` (indexed), `target_id` (UUID, indexed), `reason` (indexed), `description`, `status` (indexed), `assigned_moderator_id` (FK -> `accounts_user.id`, `SET_NULL`, nullable), `moderator_notes`, `resolution_details`, `resolved_at`, `created_at`, `updated_at`.
+- Indexes: `idx_mod_report_status (status, created_at)`, `idx_mod_report_target (target_type, target_id)`, `idx_mod_report_reporter (reporter_id, created_at)`, `idx_mod_report_mod (assigned_moderator_id, status)`.
+
+### 43. `moderation_action` (`apps.moderation.models.ModerationAction`)
+- `id` (UUID PK), `target_user_id` (FK -> `accounts_user.id`, `CASCADE`), `moderator_id` (FK -> `accounts_user.id`, `SET_NULL`, nullable), `related_report_id` (FK -> `moderation_report.id`, `SET_NULL`, nullable), `target_type`, `target_id`, `action_type` (indexed), `reason`, `starts_at`, `expires_at` (indexed), `is_active` (indexed), `created_at`, `updated_at`.
+- Indexes: `idx_mod_action_user (target_user_id, is_active, expires_at)`, `idx_mod_action_type (action_type, created_at)`.
+
+### 44. `moderation_user_state` (`apps.moderation.models.UserModerationState`)
+- `id` (UUID PK), `user_id` (OneToOne -> `accounts_user.id`, `CASCADE`), `status` (`active`|`restricted`|`suspended`|`banned`, indexed), `restricted_until` (indexed), `can_post`, `can_comment`, `can_message`, `reason`, `created_at`, `updated_at`.

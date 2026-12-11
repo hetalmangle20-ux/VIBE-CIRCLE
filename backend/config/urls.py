@@ -21,6 +21,7 @@ urlpatterns = [
     path('api/v1/communities/', include('apps.communities.urls')),
     path('api/v1/notifications/', include('apps.notifications.urls')),
     path('api/v1/search/', include('apps.search.urls')),
+    path('api/v1/moderation/', include('apps.moderation.urls')),
     # Backward-compatible health endpoint from initial scaffold
     path('api/', include('api.urls')),
     # OpenAPI / Swagger documentation

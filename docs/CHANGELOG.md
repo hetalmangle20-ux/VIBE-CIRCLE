@@ -88,3 +88,10 @@
 - `backend/apps/search/`: `RecentSearch`, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, and `0001_initial`.
 - Endpoints under `/api/v1/search/`: global search, `users/`, `posts/`, `reels/`, `communities/`, `hashtags/`, `suggestions/`, `discovery/`, `recent/`.
 - `docs/SEARCH_API.md`, `docs/SEARCH_FRONTEND_MAPPING.md`, `docs/SEARCH_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
+
+## [Phase 11] - 2026-12-11
+### Added
+- `backend/apps/moderation/`: `Report`, `ModerationAction`, `UserModerationState`, `EnforcedJWTAuthentication`, `enforcement.py`, `ReportFilter`, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, and `0001_initial`.
+- Integrated `EnforcedJWTAuthentication`, service-level restriction checks (`posts`, `reels`, `stories`, `messaging`, `accounts`), and `ScopedRateThrottle` on sensitive endpoints.
+- Endpoints under `/api/v1/moderation/`: user reporting (`reports/`, `reports/my/`), moderator queue (`queue/`, `reports/{id}/`, `assign/`, `resolve/`, `dismiss/`, `escalate/`), actions & audit history (`actions/`, `users/{id}/history/`), SuperAdmin role management (`users/{id}/role/`).
+- `docs/MODERATION_API.md`, `docs/MODERATION_FRONTEND_MAPPING.md`, `docs/MODERATION_ARCHITECTURE.md`, `docs/MODERATION_SECURITY_AUDIT.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.

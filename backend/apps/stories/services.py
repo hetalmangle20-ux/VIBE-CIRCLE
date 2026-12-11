@@ -72,6 +72,9 @@ def create_story(
     allow_replies: bool = True,
 ) -> Story:
     """Validate and upload story media with backend-enforced 24-hour expiry."""
+    from apps.moderation.enforcement import assert_user_can_post
+    assert_user_can_post(user)
+
     media_type = _detect_and_validate_story_media(media_file)
     storage = get_media_storage()
     path = build_media_upload_path(f'stories/{media_type}s', media_file.name)
@@ -148,6 +151,9 @@ def react_to_story(*, story: Story, user, emoji: str) -> StoryReaction:
 @transaction.atomic
 def reply_to_story(*, story: Story, user, content: str) -> StoryReply:
     """Send a reply to a story if replies are enabled."""
+    from apps.moderation.enforcement import assert_user_can_message
+    assert_user_can_message(user)
+
     if not story.allow_replies:
         raise exceptions.PermissionDenied('Replies are disabled for this story.')
 

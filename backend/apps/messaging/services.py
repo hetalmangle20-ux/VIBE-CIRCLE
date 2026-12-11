@@ -249,6 +249,9 @@ def send_message(
     client_msg_id: str = '',
 ) -> Message:
     """Send a text and/or attachment message in a conversation."""
+    from apps.moderation.enforcement import assert_user_can_message
+    assert_user_can_message(sender)
+
     cleaned_content = content.strip()
     attachments = attachments or []
 
