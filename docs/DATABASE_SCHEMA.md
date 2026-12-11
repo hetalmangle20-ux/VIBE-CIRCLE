@@ -205,3 +205,19 @@ Composite Index: `idx_profile_priv_verif (is_private, is_verified)`.
 - `id` (UUID PK), `blocker_id` (FK -> `accounts_user.id`, `CASCADE`), `blocked_id` (FK -> `accounts_user.id`, `CASCADE`), `created_at`, `updated_at`.
 - Unique: `uq_social_block_pair (blocker_id, blocked_id)`.
 - Indexes: `idx_block_blocker (blocker_id)`, `idx_block_blocked (blocked_id)`.
+
+## Phase 8 — `apps.communities` (+ `posts.Post.community`)
+
+### 36. `communities_community` (`apps.communities.models.Community`)
+- `id` (UUID PK), `owner_id` (FK -> `accounts_user.id`, `CASCADE`), `name` (unique), `slug` (unique, indexed), `description`, `avatar`, `cover_image`, `privacy` (`public`|`private`, indexed), `category` (indexed), `rules` (`JSONField`), `member_count`, `posts_count`, `is_active` (indexed), `created_at`, `updated_at`.
+
+### 37. `communities_community_member` (`apps.communities.models.CommunityMember`)
+- `id` (UUID PK), `community_id` (FK -> `communities_community.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `role` (`owner`|`admin`|`moderator`|`member`), `status` (`active`|`banned`, indexed), `joined_at`, `created_at`, `updated_at`.
+- Unique: `uq_comm_member_pair (community_id, user_id)`.
+
+### 38. `communities_community_join_request` (`apps.communities.models.CommunityJoinRequest`)
+- `id` (UUID PK), `community_id` (FK -> `communities_community.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `status` (`pending`|`approved`|`rejected`, indexed), `reviewed_by_id` (FK -> `accounts_user.id`, `SET_NULL`, nullable), `reviewed_at`, `created_at`, `updated_at`.
+- Unique: `uq_comm_join_req_pair (community_id, user_id)`.
+
+### `posts_post` Update (`posts.0002_post_community`)
+- Added nullable `community_id` (FK -> `communities_community.id`, `SET_NULL`).

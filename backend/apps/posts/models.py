@@ -46,6 +46,13 @@ class Post(BaseModel):
         on_delete=models.CASCADE,
         related_name='posts',
     )
+    community = models.ForeignKey(
+        'communities.Community',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='posts',
+    )
     content = models.TextField(blank=True, default='')
     location = models.CharField(max_length=120, blank=True, default='')
     visibility = models.CharField(

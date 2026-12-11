@@ -58,6 +58,7 @@ class PostSerializer(serializers.ModelSerializer):
         model = Post
         fields = [
             'id',
+            'community_id',
             'author',
             'content',
             'location',

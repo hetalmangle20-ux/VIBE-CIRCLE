@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'apps.posts',
     'apps.stories',
     'apps.social',
+    'apps.communities',
     'api',
 ]
 

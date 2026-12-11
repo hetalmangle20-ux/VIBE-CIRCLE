@@ -78,3 +78,6 @@ To verify and repair `UserProfile.followers_count` and `following_count` from `s
 ```powershell
 python manage.py reconcile_social_counts
 ```
+
+## Phase 8 — Communities Media Notes
+- Community avatar and cover uploads are stored under `backend/media/communities/avatars/` and `backend/media/communities/covers/`.

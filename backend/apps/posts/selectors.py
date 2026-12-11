@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import BooleanField, Exists, OuterRef, Q, Value
 from rest_framework.exceptions import NotFound, PermissionDenied
 
+from apps.communities.models import CommunityMember
 from apps.posts.models import Post, PostComment, PostLike, PostSave
 from apps.social.selectors import (
     get_blocked_user_ids,
@@ -46,7 +47,8 @@ def get_posts_feed_queryset(*, viewer, tab: str = 'for_you'):
         Post.objects.filter(is_deleted=False, user__is_active=True)
         .exclude(user_id__in=blocked_ids)
         .filter(visibility_filter)
-        .select_related('user', 'user__profile')
+        .filter(Q(community__isnull=True) | Q(community__privacy='public', community__is_active=True))
+        .select_related('user', 'user__profile', 'community')
         .prefetch_related('media', 'hashtags', 'mentions__mentioned_user')
         .distinct()
     )
@@ -68,6 +70,19 @@ def get_accessible_post_or_404(*, post_id, viewer) -> Post:
     post = qs.filter(id=post_id, is_deleted=False, user__is_active=True).first()
     if post is None or is_blocked_between(viewer, post.user):
         raise NotFound('Post not found.')
+
+    if post.community_id and post.community and post.community.privacy == 'private':
+        is_comm_member = bool(
+            viewer
+            and viewer.is_authenticated
+            and CommunityMember.objects.filter(
+                community_id=post.community_id,
+                user=viewer,
+                status=CommunityMember.STATUS_ACTIVE,
+            ).exists()
+        )
+        if not is_comm_member:
+            raise PermissionDenied('You must be an active member of this private community.')
 
     is_owner = bool(viewer and viewer.is_authenticated and post.user_id == viewer.id)
     if not is_owner:

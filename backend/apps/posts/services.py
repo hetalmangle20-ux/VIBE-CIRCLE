@@ -120,6 +120,7 @@ def create_post(
     visibility: str = Post.VISIBILITY_PUBLIC,
     allow_comments: bool = True,
     hashtags_input: str = '',
+    community=None,
 ) -> Post:
     """Create a text, image, video, or multi-media post."""
     cleaned_content = content.strip()
@@ -148,6 +149,7 @@ def create_post(
 
     post = Post.objects.create(
         user=user,
+        community=community,
         content=cleaned_content,
         location=location.strip(),
         visibility=visibility,

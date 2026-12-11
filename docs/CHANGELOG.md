@@ -68,3 +68,10 @@
 - Endpoints under `/api/v1/social/`: `users/{id}/follow/`, `status/`, `followers/`, `following/`, `block/`, `follow-requests/`, `accept/`, `reject/`, `blocked/`, `suggestions/`.
 - Cross-module integrations in `profiles`, `messaging`, `posts`, `reels`, and `stories` for bidirectional blocks, approved-follower private visibility, and `following` feeds.
 - `docs/SOCIAL_CONNECTIONS_API.md`, `docs/SOCIAL_CONNECTIONS_FRONTEND_MAPPING.md`, `docs/SOCIAL_CONNECTIONS_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
+
+## [Phase 8] - 2026-12-11
+### Added
+- `backend/apps/communities/`: `Community`, `CommunityMember`, `CommunityJoinRequest`, `CommunityFilter`, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, and `0001_initial`.
+- `backend/apps/posts/`: Added nullable `community` FK (`0002_post_community`) and private-community visibility filtering.
+- Endpoints under `/api/v1/communities/`: CRUD, media upload, join/leave, members, remove/ban/role, join requests approve/reject, community posts.
+- `docs/COMMUNITIES_API.md`, `docs/COMMUNITIES_FRONTEND_MAPPING.md`, `docs/COMMUNITIES_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
