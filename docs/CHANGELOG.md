@@ -40,3 +40,10 @@
 - Endpoints under `/api/v1/messaging/`: conversations CRUD, group member management, paginated messages, multipart attachments, read receipts, unread counts, reactions, message search.
 - `docs/MESSAGING_API.md`, `docs/MESSAGING_FRONTEND_MAPPING.md`, `docs/MESSAGING_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
 - Full test suite in `apps/messaging/tests/` verified against MySQL.
+
+## [Phase 4] - 2026-12-11
+### Added
+- `backend/apps/reels/`: `Reel`, `ReelHashtag`, `ReelLike`, `ReelComment`, `ReelView`, `ReelSave`, `ReelShare`, `ReelFeedCursorPagination`, `ReelFilter`, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, and `0001_initial`.
+- Endpoints under `/api/v1/reels/`: `feed/`, `POST /`, `{id}/`, `{id}/like/`, `{id}/save/`, `{id}/share/`, `{id}/view/`, `{id}/comments/`, `comments/{id}/`, `saved/`, `user/{username}/`.
+- `docs/REELS_API.md`, `docs/REELS_FRONTEND_MAPPING.md`, `docs/REELS_ARCHITECTURE.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/DEVELOPMENT_SETUP.md`.
+- Full test suite in `apps/reels/tests/` verified against MySQL.

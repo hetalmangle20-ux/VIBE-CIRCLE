@@ -57,3 +57,7 @@ Redis is not required for Phase 3 REST endpoints. To enable WebSocket real-time 
 2. Install `channels` and `channels-redis` in `backend/venv`.
 3. Set `REDIS_URL=redis://127.0.0.1:6379/0` in `backend/.env`.
 4. Configure `CHANNEL_LAYERS` and `ProtocolTypeRouter` in `backend/config/asgi.py` (see `docs/MESSAGING_ARCHITECTURE.md`).
+
+## Phase 4 — Video Storage & Processing Notes
+- Video uploads accept `.mp4`, `.mov`, `.webm` up to `100 MB`; thumbnails accept `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif` up to `10 MB`.
+- Local storage writes to `backend/media/reels/`. For production CDN delivery and FFmpeg transcoding/auto-thumbnails, see `docs/REELS_ARCHITECTURE.md`.

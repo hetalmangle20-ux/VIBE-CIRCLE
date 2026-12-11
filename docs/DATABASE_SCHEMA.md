@@ -102,3 +102,32 @@ Composite Index: `idx_profile_priv_verif (is_private, is_verified)`.
 ### 11. `messaging_message_deletion` (`apps.messaging.models.MessageDeletion`)
 - `id` (UUID PK), `message_id` (FK -> `messaging_message.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `deleted_at`, `created_at`, `updated_at`.
 - Unique: `uq_msg_del_msg_user (message_id, user_id)`.
+
+## Phase 4 — `apps.reels`
+
+### 12. `reels_hashtag` (`apps.reels.models.ReelHashtag`)
+- `id` (UUID PK), `name` (`varchar(64)`, unique, indexed), `reels_count`, `created_at`, `updated_at`.
+
+### 13. `reels_reel` (`apps.reels.models.Reel`)
+- `id` (UUID PK), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `title`, `caption`, `audio_track`, `video_file`, `thumbnail`, `duration`, `aspect_ratio`, `visibility` (`public`|`followers`|`private`, indexed), `processing_status` (`ready`|`processing`|`failed`, indexed), `allow_comments`, `is_deleted` (indexed), `likes_count`, `comments_count`, `views_count`, `shares_count`, `saves_count`, `published_at` (indexed), `created_at`, `updated_at`.
+- M2M: `hashtags` -> `reels_hashtag`.
+- Indexes: `idx_reel_feed_query (visibility, processing_status, is_deleted, published_at)`, `idx_reel_user_list (user_id, is_deleted, created_at)`.
+
+### 14. `reels_reel_like` (`apps.reels.models.ReelLike`)
+- `id` (UUID PK), `reel_id` (FK -> `reels_reel.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `created_at`, `updated_at`.
+- Unique: `uq_reel_like_reel_user (reel_id, user_id)`.
+
+### 15. `reels_reel_comment` (`apps.reels.models.ReelComment`)
+- `id` (UUID PK), `reel_id` (FK -> `reels_reel.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `parent_comment_id` (FK -> `self`, `CASCADE`, nullable), `content`, `likes_count`, `is_deleted` (indexed), `created_at`, `updated_at`.
+- Index: `idx_reel_comment_tree (reel_id, parent_comment_id, is_deleted)`.
+
+### 16. `reels_reel_view` (`apps.reels.models.ReelView`)
+- `id` (UUID PK), `reel_id` (FK -> `reels_reel.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `SET_NULL`, nullable), `viewer_key` (indexed), `watch_duration`, `created_at`, `updated_at`.
+- Index: `idx_reel_view_dedup (reel_id, viewer_key, created_at)`.
+
+### 17. `reels_reel_save` (`apps.reels.models.ReelSave`)
+- `id` (UUID PK), `reel_id` (FK -> `reels_reel.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `CASCADE`), `created_at`, `updated_at`.
+- Unique: `uq_reel_save_reel_user (reel_id, user_id)`.
+
+### 18. `reels_reel_share` (`apps.reels.models.ReelShare`)
+- `id` (UUID PK), `reel_id` (FK -> `reels_reel.id`, `CASCADE`), `user_id` (FK -> `accounts_user.id`, `SET_NULL`, nullable), `created_at`, `updated_at`.
