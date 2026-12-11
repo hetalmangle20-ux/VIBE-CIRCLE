@@ -17,3 +17,18 @@
   - DRF defaults (`IsAuthenticated`, `StandardResultsSetPagination`, `custom_exception_handler`, throttling, filtering).
   - OpenAPI/Swagger documentation via `drf-spectacular` (`/api/schema/`, `/api/docs/`, `/api/redoc/`).
   - Structured logging, CORS credentials, and `MEDIA_URL`/`MEDIA_ROOT` configuration.
+
+## [Phase 1] - 2026-12-11
+### Added
+- `backend/apps/accounts/`: Custom `User` (`accounts_user`), `EmailVerificationToken` (`accounts_email_verification`), `PasswordResetToken` (`accounts_password_reset`), `UserManager`, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, and initial migration `0001_initial`.
+- JWT authentication (`djangorestframework-simplejwt`) with refresh token rotation and `token_blacklist`.
+- Endpoints under `/api/v1/auth/`: `register`, `login`, `logout`, `token/refresh`, `me`, `verify-email`, `resend-verification`, `forgot-password`, `reset-password`, `change-password`, `deactivate`, `reactivate`.
+- `docs/ACCOUNTS_API.md` and `docs/DATABASE_SCHEMA.md`.
+- Full test suite in `apps/accounts/tests/` (`test_models.py`, `test_api.py`, `test_permissions.py`) verified against MySQL (`vibe_circle` / `test_vibe_circle`).
+
+## [Phase 2] - 2026-12-11
+### Added
+- `backend/apps/profiles/`: `UserProfile` (`profiles_user_profile`), auto-create signal on `User` creation, `services.py`, `selectors.py`, `serializers.py`, `permissions.py`, `views.py`, `urls.py`, `admin.py`, and initial migration `0001_initial`.
+- Endpoints under `/api/v1/profiles/`: `GET/PATCH /me/`, `GET /{username}/`, `POST/DELETE /me/avatar/`, `POST/DELETE /me/cover/`.
+- `docs/PROFILES_API.md` and `docs/PROFILE_FRONTEND_MAPPING.md`; updated `docs/DATABASE_SCHEMA.md`.
+- Full test suite in `apps/profiles/tests/` (`test_models.py`, `test_api.py`, `test_permissions.py`) verified against MySQL.

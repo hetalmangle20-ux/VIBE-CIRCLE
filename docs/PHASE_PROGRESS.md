@@ -3,8 +3,8 @@
 | Phase | Name | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | **Phase 0** | Foundation & Architecture | **Completed** | Audit complete, `BACKEND_IMPLEMENTATION_PLAN.md` created, MySQL config, `apps.core`, DRF `/api/v1/`, exception handler, pagination, logging, CORS, media storage abstraction, OpenAPI/Swagger configured. |
-| **Phase 1** | Accounts & Authentication | Pending | Custom `User`, JWT auth, register/login/logout, email verification, password reset. |
-| **Phase 2** | User Profiles | Pending | `UserProfile`, avatar/cover upload, public profile, profile editing. |
+| **Phase 1** | Accounts & Authentication | **Completed** | Custom `User`, `EmailVerificationToken`, `PasswordResetToken`, JWT auth with rotation & blacklisting, register/login/logout, email verification, password reset/change, deactivate/reactivate, 25 MySQL tests passing. |
+| **Phase 2** | User Profiles | **Completed** | `UserProfile` (`profiles_user_profile`), auto-creation signal, own/public/private profile views, avatar & cover image upload/removal with Pillow validation, completeness calculation, 36 MySQL tests passing. |
 | **Phase 3** | Messaging | Pending | 1:1 & group conversations, messages, attachments, reactions, read receipts, Channels prep. |
 | **Phase 4** | Reels | Pending | Reel upload, audio, likes, comments, views, saves, shares. |
 | **Phase 5** | Posts | Pending | Posts, multi-media, feed, likes, comments, saves, shares. |

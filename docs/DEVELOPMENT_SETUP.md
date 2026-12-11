@@ -43,3 +43,10 @@ npm install
 npm run dev
 ```
 Vite proxies `/api/*` requests to `http://127.0.0.1:8000`.
+
+## Phase 1 Environment Variables
+- `JWT_ACCESS_MINUTES` (default `30`)
+- `JWT_REFRESH_DAYS` (default `7`)
+- `EMAIL_BACKEND` (default `django.core.mail.backends.console.EmailBackend`, configured via `MAILERS` in Django 6.1)
+- `DEFAULT_FROM_EMAIL` (default `noreply@vibecircle.app`)
+- `FRONTEND_URL` (default `http://localhost:5173`)
