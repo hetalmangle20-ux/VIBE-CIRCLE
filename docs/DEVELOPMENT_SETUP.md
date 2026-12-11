@@ -45,6 +45,8 @@ npm test
 ```
 Vite proxies `/api/*` requests to `http://127.0.0.1:8000`. Optional `VITE_API_BASE_URL` overrides the `/api/v1` base path. Messaging and unread notification badges poll REST endpoints (`10s` and `30s` intervals) because WebSocket/Redis channels are not yet enabled in development.
 
+For staging and production deployments (Gunicorn, Nginx, Docker Compose, TLS, MySQL backups, and SMTP), see `docs/PRODUCTION_DEPLOYMENT.md`.
+
 ## Phase 1 Environment Variables
 - `JWT_ACCESS_MINUTES` (default `30`)
 - `JWT_REFRESH_DAYS` (default `7`)

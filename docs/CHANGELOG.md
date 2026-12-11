@@ -118,3 +118,9 @@
   - `searchService.ts` + `SearchPage.tsx` + `ExplorePage.tsx` (global search, discovery feed, trending hashtags, recent searches).
   - `SettingsPage.tsx` (Account, Privacy, Blocked Users, Notification Preferences, Change Password).
 - **Tests & Docs:** Added `frontend/src/features/__tests__/integration.test.tsx` (15/15 total Vitest tests passing) and `docs/FRONTEND_API_INTEGRATION_AUDIT.md`.
+
+## [Phase 13] - 2026-12-12
+### Added
+- **Production Django & Security:** Added `CONN_HEALTH_CHECKS`, SMTP production mailer defaults, `CSRF_TRUSTED_ORIGINS`, `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS`, secure session/CSRF cookies, upload size caps, and `EnforcedJWTAuthenticationScheme` for OpenAPI.
+- **Container & Reverse Proxy:** Added `gunicorn==23.0.0`, `backend/Dockerfile`, `backend/.dockerignore`, `frontend/Dockerfile`, `frontend/nginx.conf`, `frontend/.dockerignore`, `docker-compose.yml`, and `frontend/.env.example`; updated `backend/.env.example` and `.gitignore`.
+- **Operations Docs:** Created `docs/PRODUCTION_READINESS_AUDIT.md`, `docs/PRODUCTION_ARCHITECTURE.md`, `docs/DATABASE_PRODUCTION_GUIDE.md`, `docs/BACKUP_AND_RECOVERY.md`, `docs/MEDIA_PRODUCTION_GUIDE.md`, `docs/EMAIL_CONFIGURATION.md`, `docs/MONITORING_AND_LOGGING.md`, and `docs/PRODUCTION_DEPLOYMENT.md`.

@@ -114,6 +114,7 @@ def get_database_config() -> dict:
         'HOST': os.getenv('DB_HOST', '127.0.0.1'),
         'PORT': os.getenv('DB_PORT', '3306' if engine_key == 'mysql' else '5432'),
         'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
+        'CONN_HEALTH_CHECKS': True,
     }
 
     if engine_key == 'mysql':
@@ -164,14 +165,29 @@ AUTH_USER_MODEL = 'accounts.User'
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@vibecircle.app')
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
 
-MAILERS = {
-    'default': {
-        'BACKEND': os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend'),
-    },
-}
+_default_email_backend = (
+    'django.core.mail.backends.console.EmailBackend'
+    if DEBUG
+    else 'django.core.mail.backends.smtp.EmailBackend'
+)
+_email_backend = os.getenv('EMAIL_BACKEND', _default_email_backend)
+_mailer_config: dict = {'BACKEND': _email_backend}
+if _email_backend == 'django.core.mail.backends.smtp.EmailBackend':
+    _mailer_config.update(
+        {
+            'HOST': os.getenv('EMAIL_HOST', 'localhost'),
+            'PORT': int(os.getenv('EMAIL_PORT', '587')),
+            'USER': os.getenv('EMAIL_HOST_USER', ''),
+            'PASSWORD': os.getenv('EMAIL_HOST_PASSWORD', ''),
+            'USE_TLS': os.getenv('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes'),
+            'TIMEOUT': int(os.getenv('EMAIL_TIMEOUT', '10')),
+        }
+    )
+
+MAILERS = {'default': _mailer_config}
 
 
-# CORS
+# CORS, CSRF & Production Security
 
 CORS_ALLOWED_ORIGINS = [
     origin.strip()
@@ -182,6 +198,32 @@ CORS_ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 CORS_ALLOW_CREDENTIALS = True
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        'CSRF_TRUSTED_ORIGINS',
+        'http://localhost:5173,http://127.0.0.1:5173',
+    ).split(',')
+    if origin.strip()
+]
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = os.getenv(
+    'DJANGO_SECURE_SSL_REDIRECT', 'False' if DEBUG else 'True'
+).lower() in ('true', '1', 'yes')
+SECURE_HSTS_SECONDS = int(os.getenv('DJANGO_SECURE_HSTS_SECONDS', '0' if DEBUG else '31536000'))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
+SECURE_HSTS_PRELOAD = not DEBUG
+SESSION_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv('DATA_UPLOAD_MAX_MEMORY_SIZE', str(105 * 1024 * 1024)))
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv('FILE_UPLOAD_MAX_MEMORY_SIZE', str(10 * 1024 * 1024)))
 
 
 # Django REST Framework
