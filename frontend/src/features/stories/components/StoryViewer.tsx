@@ -35,19 +35,25 @@ export function StoryViewer({
   const [replyText, setReplyText] = useState('')
   const [reportOpen, setReportOpen] = useState(false)
   const touchStartXRef = useRef<number | null>(null)
+  const viewedSlideIdsRef = useRef<Set<string>>(new Set())
+  const onMarkSeenRef = useRef(onMarkSeen)
+  onMarkSeenRef.current = onMarkSeen
 
   const currentGroup = stories[groupIndex]
   const currentSlide = currentGroup?.slides[slideIndex]
+  const currentGroupId = currentGroup?.id
+  const currentSlideId = currentSlide?.id
   const isOwnStory = Boolean(user && currentGroup && user.id === currentGroup.user.id)
 
   useEffect(() => {
-    if (currentGroup) {
-      onMarkSeen(currentGroup.id)
+    if (currentGroupId) {
+      onMarkSeenRef.current(currentGroupId)
     }
-    if (currentSlide && isAuthenticated) {
-      void storyService.markStoryViewed(currentSlide.id).catch(() => {})
+    if (currentSlideId && isAuthenticated && !viewedSlideIdsRef.current.has(currentSlideId)) {
+      viewedSlideIdsRef.current.add(currentSlideId)
+      void storyService.markStoryViewed(currentSlideId).catch(() => {})
     }
-  }, [currentGroup, currentSlide, onMarkSeen, isAuthenticated])
+  }, [currentGroupId, currentSlideId, isAuthenticated])
 
   const transitionTo = (nextGroupIdx: number, nextSlideIdx: number, dir: 'next' | 'prev') => {
     if (currentGroup && currentSlide) {
@@ -147,7 +153,7 @@ export function StoryViewer({
   }
 
   const enterAnimationClass =
-    direction === 'next' ? 'animate-story-slide-next' : 'animate-story-slide-prev'
+    direction === 'next' ? 'animate-story-in-next' : 'animate-story-in-prev'
 
   return (
     <div

@@ -169,7 +169,14 @@ export function PostCard({
       </div>
 
       {/* Caption & Hashtags */}
-      <div className="space-y-2">
+      <div
+        className="space-y-2 select-none"
+        onDoubleClick={() => {
+          if (!post.isLiked) {
+            onToggleLike(post.id)
+          }
+        }}
+      >
         <p className="text-sm text-[var(--text-primary)] leading-relaxed whitespace-pre-line">
           {post.caption}
         </p>
@@ -183,7 +190,15 @@ export function PostCard({
       </div>
 
       {/* Media */}
-      <PostMedia media={post.media} caption={post.caption} />
+      <PostMedia
+        media={post.media}
+        caption={post.caption}
+        onDoubleLike={() => {
+          if (!post.isLiked) {
+            onToggleLike(post.id)
+          }
+        }}
+      />
 
       {/* Actions */}
       <PostActions

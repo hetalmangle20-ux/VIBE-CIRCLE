@@ -34,7 +34,11 @@ export function StoriesBar() {
   }, [loadStories])
 
   const handleMarkSeen = useCallback((groupId: string) => {
-    setStories((prev) => prev.map((g) => (g.id === groupId ? { ...g, seen: true } : g)))
+    setStories((prev) => {
+      const target = prev.find((g) => g.id === groupId)
+      if (!target || target.seen) return prev
+      return prev.map((g) => (g.id === groupId ? { ...g, seen: true } : g))
+    })
   }, [])
 
   const handleCreateStory = async () => {

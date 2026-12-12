@@ -10,7 +10,6 @@ import {
   Music2,
   Pause,
   Play,
-  Plus,
   Send,
   Trash2,
   Volume2,
@@ -55,6 +54,8 @@ export function ReelsPage() {
   const [commentDraft, setCommentDraft] = useState('')
   const [direction, setDirection] = useState<'next' | 'prev'>('next')
   const [outgoingIndex, setOutgoingIndex] = useState<number | null>(null)
+  const [hasSlid, setHasSlid] = useState(false)
+  const [heartBurstId, setHeartBurstId] = useState<string | null>(null)
 
   const [uploadOpen, setUploadOpen] = useState(false)
   const [videoFile, setVideoFile] = useState<File | null>(null)
@@ -64,6 +65,9 @@ export function ReelsPage() {
 
   const wheelLockRef = useRef(false)
   const touchStartYRef = useRef<number | null>(null)
+  const lastTapRef = useRef<number>(0)
+  const singleTapTimerRef = useRef<number | null>(null)
+  const heartBurstTimerRef = useRef<number | null>(null)
 
   const loadReels = useCallback(async () => {
     setIsLoading(true)
@@ -98,6 +102,7 @@ export function ReelsPage() {
   const triggerSlide = useCallback(
     (nextIdx: number, dir: 'next' | 'prev') => {
       if (reels.length === 0) return
+      setHasSlid(true)
       setOutgoingIndex(activeIndex)
       setDirection(dir)
       setActiveIndex(nextIdx)
@@ -178,6 +183,38 @@ export function ReelsPage() {
     }
   }
 
+  const handleDoubleTapLike = (reel: Reel) => {
+    setHeartBurstId(reel.id)
+    if (heartBurstTimerRef.current) {
+      window.clearTimeout(heartBurstTimerRef.current)
+    }
+    heartBurstTimerRef.current = window.setTimeout(() => {
+      setHeartBurstId(null)
+    }, 700)
+
+    if (!reel.isLiked) {
+      void handleToggleLike(reel)
+    }
+  }
+
+  const handleVideoTap = (reel: Reel) => {
+    const now = Date.now()
+    if (now - lastTapRef.current < 260) {
+      lastTapRef.current = 0
+      if (singleTapTimerRef.current) {
+        window.clearTimeout(singleTapTimerRef.current)
+        singleTapTimerRef.current = null
+      }
+      handleDoubleTapLike(reel)
+      return
+    }
+    lastTapRef.current = now
+    singleTapTimerRef.current = window.setTimeout(() => {
+      singleTapTimerRef.current = null
+      setIsPlaying((p) => !p)
+    }, 260)
+  }
+
   const handleToggleBookmark = async (reel: Reel) => {
     const wasSaved = reel.isBookmarked
     setReels((prev) =>
@@ -251,9 +288,50 @@ export function ReelsPage() {
     const isOwn = user?.id === reel.author.id
 
     return (
-      <div className="flex items-end justify-center gap-4 h-full max-h-[820px]">
+      <div className="flex items-end justify-center gap-5 h-full max-h-[820px]">
+        {/* Left: Reel details & caption (desktop, bottom-aligned) */}
+        <div className="hidden lg:flex flex-col justify-end h-full w-64 py-2 shrink-0 text-left">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2.5">
+              <Link to={`/profile/${reel.author.username}`}>
+                <Avatar src={reel.author.avatar} name={reel.author.displayName} size="md" />
+              </Link>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    to={`/profile/${reel.author.username}`}
+                    className="text-sm font-semibold text-[var(--text-primary)] hover:underline truncate"
+                  >
+                    {reel.author.username}
+                  </Link>
+                  {reel.author.verified && <VerifiedBadge />}
+                </div>
+                {reel.author.location && (
+                  <p className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                    <MapPin className="h-3 w-3" />
+                    <span>{reel.author.location}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+            {reel.title && (
+              <h2 className="text-sm font-semibold text-[var(--text-primary)] leading-snug">
+                {reel.title}
+              </h2>
+            )}
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{reel.caption}</p>
+            {reel.audioTrack && (
+              <p className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                <Music2 className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
+                <span className="truncate">{reel.audioTrack}</span>
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Center: Reel video player */}
         <div
-          onClick={() => setIsPlaying((p) => !p)}
+          onClick={() => handleVideoTap(reel)}
           className="relative h-full w-[min(92vw,420px)] md:w-[390px] lg:w-[410px] rounded-2xl overflow-hidden bg-black border border-[var(--border-default)] shadow-[var(--shadow-modal)] cursor-pointer select-none"
         >
           {reel.videoUrl ? (
@@ -275,6 +353,12 @@ export function ReelsPage() {
           )}
 
           <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none" />
+
+          {heartBurstId === reel.id && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <Heart className="h-24 w-24 text-[var(--accent-pink)] fill-current drop-shadow-xl animate-double-tap-heart" />
+            </div>
+          )}
 
           {!isPlaying && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/25">
@@ -432,48 +516,6 @@ export function ReelsPage() {
             ]}
           />
         </div>
-
-        <div className="hidden lg:flex flex-col justify-between h-full w-64 py-2 shrink-0">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2.5">
-              <Link to={`/profile/${reel.author.username}`}>
-                <Avatar src={reel.author.avatar} name={reel.author.displayName} size="md" />
-              </Link>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <Link
-                    to={`/profile/${reel.author.username}`}
-                    className="text-sm font-semibold text-[var(--text-primary)] hover:underline truncate"
-                  >
-                    {reel.author.username}
-                  </Link>
-                  {reel.author.verified && <VerifiedBadge />}
-                </div>
-                {reel.author.location && (
-                  <p className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-                    <MapPin className="h-3 w-3" />
-                    <span>{reel.author.location}</span>
-                  </p>
-                )}
-              </div>
-            </div>
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{reel.caption}</p>
-            <p className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-              <Music2 className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
-              <span className="truncate">{reel.audioTrack}</span>
-            </p>
-          </div>
-          {isAuthenticated && (
-            <Button
-              size="sm"
-              variant="secondary"
-              leftIcon={<Plus className="h-3.5 w-3.5" />}
-              onClick={() => setUploadOpen(true)}
-            >
-              Upload Reel
-            </Button>
-          )}
-        </div>
       </div>
     )
   }
@@ -504,7 +546,7 @@ export function ReelsPage() {
               <div
                 key={`out-${outgoingReel.id}`}
                 className={`absolute inset-0 flex items-center justify-center pointer-events-none ${
-                  direction === 'next' ? 'animate-reel-exit-next' : 'animate-reel-exit-prev'
+                  direction === 'next' ? 'animate-reel-out-next' : 'animate-reel-out-prev'
                 }`}
               >
                 {renderReelPlayer(outgoingReel)}
@@ -513,7 +555,11 @@ export function ReelsPage() {
             <div
               key={`in-${currentReel.id}`}
               className={`h-full flex items-center justify-center ${
-                direction === 'next' ? 'animate-reel-enter-next' : 'animate-reel-enter-prev'
+                hasSlid
+                  ? direction === 'next'
+                    ? 'animate-reel-in-next'
+                    : 'animate-reel-in-prev'
+                  : ''
               }`}
             >
               {renderReelPlayer(currentReel)}
