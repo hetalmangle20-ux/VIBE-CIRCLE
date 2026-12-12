@@ -1,7 +1,6 @@
 import { apiClient, type PaginatedData } from '../../../services/api/apiClient'
 import type { Post } from '../../../types/post'
 import type { User } from '../../../types/user'
-import { FALLBACK_AVATAR } from '../../../utils/constants'
 import { mapBackendPost, type BackendPost } from '../../feed/services/feedService'
 
 export interface BackendProfile {
@@ -59,7 +58,7 @@ export function mapBackendProfile(p: BackendProfile): User {
     id: p.id,
     username: p.username,
     displayName: p.display_name || p.username,
-    avatar: p.avatar_url || FALLBACK_AVATAR,
+    avatar: p.avatar_url || '',
     coverImage: p.cover_image_url || undefined,
     bio: p.bio ?? '',
     website: p.website || undefined,

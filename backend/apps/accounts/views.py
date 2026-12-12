@@ -11,6 +11,8 @@ from apps.accounts.selectors import get_user_by_email
 from apps.accounts.serializers import (
     ChangePasswordSerializer,
     DeactivateAccountSerializer,
+    EmailOTPRequestSerializer,
+    EmailOTPVerifySerializer,
     ForgotPasswordSerializer,
     LoginSerializer,
     LogoutSerializer,
@@ -26,13 +28,18 @@ from apps.accounts.services import (
     authenticate_user,
     change_user_password,
     deactivate_user_account,
+    generate_jwt_tokens_for_user,
     issue_email_verification,
     logout_user,
     reactivate_user_account,
     register_user,
+    request_email_verification_otp,
+    request_login_otp,
     request_password_reset,
     reset_password_with_token,
+    verify_email_otp,
     verify_email_token,
+    verify_login_otp,
 )
 from apps.core.responses import success_response
 
@@ -251,4 +258,79 @@ class ReactivateAccountView(APIView):
         return success_response(
             data={'user': UserSummarySerializer(user).data, 'tokens': tokens},
             message='Account reactivated successfully.',
+        )
+
+
+class LoginOTPRequestView(APIView):
+    """Request a 6-digit one-time login code sent to the user's email."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_otp_request'
+
+    @extend_schema(request=EmailOTPRequestSerializer, tags=['Auth'])
+    def post(self, request):
+        serializer = EmailOTPRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        request_login_otp(email=serializer.validated_data['email'])
+        return success_response(
+            message='If an active account exists with that email, a login OTP has been sent.',
+        )
+
+
+class LoginOTPVerifyView(APIView):
+    """Verify a 6-digit email login OTP and issue JWT tokens."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_otp_verify'
+
+    @extend_schema(request=EmailOTPVerifySerializer, responses={200: UserSummarySerializer}, tags=['Auth'])
+    def post(self, request):
+        serializer = EmailOTPVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user, tokens = verify_login_otp(**serializer.validated_data)
+        return success_response(
+            data={'user': UserSummarySerializer(user).data, 'tokens': tokens},
+            message='Signed in successfully.',
+        )
+
+
+class VerifyEmailOTPRequestView(APIView):
+    """Request a 6-digit email verification OTP for an unverified account."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_otp_request'
+
+    @extend_schema(request=EmailOTPRequestSerializer, tags=['Auth'])
+    def post(self, request):
+        serializer = EmailOTPRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        request_email_verification_otp(email=serializer.validated_data['email'])
+        return success_response(
+            message='If an unverified account exists with that email, a verification OTP has been sent.',
+        )
+
+
+class VerifyEmailOTPConfirmView(APIView):
+    """Confirm a user's email address using a 6-digit email verification OTP."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_otp_verify'
+
+    @extend_schema(request=EmailOTPVerifySerializer, responses={200: UserSummarySerializer}, tags=['Auth'])
+    def post(self, request):
+        serializer = EmailOTPVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = verify_email_otp(**serializer.validated_data)
+        tokens = generate_jwt_tokens_for_user(user)
+        return success_response(
+            data={'user': UserSummarySerializer(user).data, 'tokens': tokens},
+            message='Email verified successfully.',
         )

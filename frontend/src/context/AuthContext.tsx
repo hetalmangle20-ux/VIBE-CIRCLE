@@ -15,7 +15,6 @@ import {
   setStoredTokens,
   type AuthTokens,
 } from '../services/api/apiClient'
-import { CURRENT_USER } from '../services/mock/mockData'
 import { storage } from '../services/storage/localStorage'
 import type { AuthUser } from '../types/user'
 import { STORAGE_KEYS } from '../utils/constants'
@@ -39,7 +38,7 @@ function mapBackendUser(u: BackendUserSummary, prev?: AuthUser | null): AuthUser
     username: u.username,
     displayName: u.display_name || u.username,
     bio: u.bio ?? prev?.bio ?? '',
-    avatar: u.avatar_url || prev?.avatar || CURRENT_USER.avatar,
+    avatar: u.avatar_url ?? prev?.avatar ?? '',
     verified: prev?.verified ?? false,
     followersCount: prev?.followersCount ?? 0,
     followingCount: prev?.followingCount ?? 0,
@@ -65,8 +64,10 @@ interface AuthContextValue {
     displayName: string
     username: string
     email: string
-    password?: string
+    password: string
   }) => Promise<void>
+  verifyEmailOtp: (email: string, otp: string) => Promise<void>
+  resendVerificationOtp: (email: string) => Promise<void>
   logout: () => void
   updateProfile: (updates: Partial<AuthUser>) => void
   refreshSession: () => Promise<void>
@@ -75,9 +76,14 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(() =>
-    storage.get<AuthUser | null>(STORAGE_KEYS.AUTH_USER, CURRENT_USER),
-  )
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    const tokens = getStoredTokens()
+    if (!tokens?.access) {
+      storage.remove(STORAGE_KEYS.AUTH_USER)
+      return null
+    }
+    return storage.get<AuthUser | null>(STORAGE_KEYS.AUTH_USER, null)
+  })
   const [isAuthLoading, setIsAuthLoading] = useState<boolean>(() => Boolean(getStoredTokens()?.access))
 
   const [followingIds, setFollowingIds] = useState<string[]>(() =>
@@ -87,6 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshSession = useCallback(async () => {
     const tokens = getStoredTokens()
     if (!tokens?.access) {
+      storage.remove(STORAGE_KEYS.AUTH_USER)
+      setUser(null)
       setIsAuthLoading(false)
       return
     }
@@ -134,26 +142,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(async (email: string, password?: string) => {
-    if (password) {
-      const data = await apiClient.post<{ user: BackendUserSummary; tokens: AuthTokens }>(
-        '/auth/login/',
-        { email: email.trim(), password },
-        { skipAuth: true },
-      )
-      setStoredTokens(data.tokens)
-      const mapped = mapBackendUser(data.user)
-      setUser(mapped)
-      storage.set(STORAGE_KEYS.AUTH_USER, mapped)
-      return
+    if (!password) {
+      throw new Error('Password is required to sign in.')
     }
-
-    await new Promise((resolve) => setTimeout(resolve, 450))
-    const loggedInUser: AuthUser = {
-      ...CURRENT_USER,
-      email: email.trim() || CURRENT_USER.email,
-    }
-    setUser(loggedInUser)
-    storage.set(STORAGE_KEYS.AUTH_USER, loggedInUser)
+    const data = await apiClient.post<{ user: BackendUserSummary; tokens: AuthTokens }>(
+      '/auth/login/',
+      { email: email.trim(), password },
+      { skipAuth: true },
+    )
+    setStoredTokens(data.tokens)
+    const mapped = mapBackendUser(data.user)
+    setUser(mapped)
+    storage.set(STORAGE_KEYS.AUTH_USER, mapped)
   }, [])
 
   const register = useCallback(
@@ -161,42 +161,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       displayName: string
       username: string
       email: string
-      password?: string
+      password: string
     }) => {
-      if (payload.password) {
-        const data = await apiClient.post<{ user: BackendUserSummary; tokens: AuthTokens }>(
-          '/auth/register/',
-          {
-            display_name: payload.displayName.trim(),
-            username: payload.username.trim().toLowerCase(),
-            email: payload.email.trim(),
-            password: payload.password,
-          },
-          { skipAuth: true },
-        )
-        setStoredTokens(data.tokens)
-        const mapped = mapBackendUser(data.user)
-        setUser(mapped)
-        storage.set(STORAGE_KEYS.AUTH_USER, mapped)
-        return
-      }
-
-      await new Promise((resolve) => setTimeout(resolve, 550))
-      const createdUser: AuthUser = {
-        ...CURRENT_USER,
-        displayName: payload.displayName.trim(),
-        username: payload.username.trim().toLowerCase(),
-        email: payload.email.trim(),
-        followersCount: 1,
-        followingCount: 3,
-        postsCount: 0,
-        joinedAt: new Date().toISOString(),
-      }
-      setUser(createdUser)
-      storage.set(STORAGE_KEYS.AUTH_USER, createdUser)
+      await apiClient.post<{ user: BackendUserSummary; tokens: AuthTokens }>(
+        '/auth/register/',
+        {
+          display_name: payload.displayName.trim(),
+          username: payload.username.trim().toLowerCase(),
+          email: payload.email.trim(),
+          password: payload.password,
+        },
+        { skipAuth: true },
+      )
     },
     [],
   )
+
+  const verifyEmailOtp = useCallback(async (email: string, otp: string) => {
+    const data = await apiClient.post<{ user: BackendUserSummary; tokens: AuthTokens }>(
+      '/auth/otp/verify-email/confirm/',
+      { email: email.trim(), otp: otp.trim() },
+      { skipAuth: true },
+    )
+    setStoredTokens(data.tokens)
+    const mapped = mapBackendUser(data.user)
+    setUser(mapped)
+    storage.set(STORAGE_KEYS.AUTH_USER, mapped)
+  }, [])
+
+  const resendVerificationOtp = useCallback(async (email: string) => {
+    await apiClient.post(
+      '/auth/otp/verify-email/request/',
+      { email: email.trim() },
+      { skipAuth: true },
+    )
+  }, [])
 
   const logout = useCallback(() => {
     const tokens = getStoredTokens()
@@ -231,6 +230,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       toggleFollow,
       login,
       register,
+      verifyEmailOtp,
+      resendVerificationOtp,
       logout,
       updateProfile,
       refreshSession,
@@ -245,6 +246,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       toggleFollow,
       login,
       register,
+      verifyEmailOtp,
+      resendVerificationOtp,
       logout,
       updateProfile,
       refreshSession,

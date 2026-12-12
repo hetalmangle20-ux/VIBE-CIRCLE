@@ -42,9 +42,13 @@ export function RegisterPage() {
     setError('')
     setIsLoading(true)
     try {
-      await register({ displayName, username, email })
-      showToast('Account created! Please verify your email.', { variant: 'success' })
-      navigate('/verify-email')
+      await register({ displayName, username, email, password })
+      showToast('Account created! Enter the 6-digit OTP sent to your email.', {
+        variant: 'success',
+      })
+      navigate('/verify-email', { state: { email: email.trim().toLowerCase() } })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create account. Please try again.')
     } finally {
       setIsLoading(false)
     }

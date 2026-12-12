@@ -1,6 +1,5 @@
 import { apiClient } from '../../../services/api/apiClient'
 import type { Comment, Post, PostMediaItem, PostVisibility } from '../../../types/post'
-import { FALLBACK_AVATAR } from '../../../utils/constants'
 import type { CreatePostPayload } from '../types/feed.types'
 
 interface BackendAuthor {
@@ -79,7 +78,7 @@ export function mapBackendPost(p: BackendPost): Post {
       id: p.author.id,
       username: p.author.username,
       displayName: p.author.display_name || p.author.username,
-      avatar: p.author.avatar_url || FALLBACK_AVATAR,
+      avatar: p.author.avatar_url || '',
       bio: '',
       verified: Boolean(p.author.is_verified),
       isOnline: Boolean(p.author.is_online),
@@ -111,7 +110,7 @@ export function mapBackendComment(c: BackendComment): Comment {
       id: c.author.id,
       username: c.author.username,
       displayName: c.author.display_name || c.author.username,
-      avatar: c.author.avatar_url || FALLBACK_AVATAR,
+      avatar: c.author.avatar_url || '',
       bio: '',
       verified: Boolean(c.author.is_verified),
       followersCount: 0,

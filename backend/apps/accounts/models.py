@@ -95,3 +95,37 @@ class PasswordResetToken(BaseModel):
 
     def __str__(self) -> str:
         return f'PasswordReset({self.user_id}, used={self.is_used})'
+
+
+class EmailOTP(BaseModel):
+    """Stores hashed one-time 6-digit email OTPs for login and email verification."""
+
+    PURPOSE_LOGIN = 'login'
+    PURPOSE_EMAIL_VERIFY = 'email_verify'
+    PURPOSE_CHOICES = (
+        (PURPOSE_LOGIN, 'Login'),
+        (PURPOSE_EMAIL_VERIFY, 'Email Verification'),
+    )
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='email_otps',
+    )
+    purpose = models.CharField(max_length=24, choices=PURPOSE_CHOICES, db_index=True)
+    otp_hash = models.CharField(max_length=64, db_index=True)
+    expires_at = models.DateTimeField(db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    max_attempts = models.PositiveSmallIntegerField(default=5)
+    is_used = models.BooleanField(default=False, db_index=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'accounts_email_otp'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'purpose', 'is_used'], name='idx_email_otp_user_purpose'),
+        ]
+
+    def __str__(self) -> str:
+        return f'EmailOTP({self.user_id}, purpose={self.purpose}, used={self.is_used})'

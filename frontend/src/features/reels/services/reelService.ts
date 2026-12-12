@@ -1,5 +1,4 @@
 import { apiClient } from '../../../services/api/apiClient'
-import { FALLBACK_AVATAR } from '../../../utils/constants'
 import type { CursorFeedResponse } from '../../feed/services/feedService'
 import type { Reel } from '../types/reel.types'
 
@@ -54,7 +53,7 @@ export function mapBackendReel(r: BackendReel): Reel {
       id: r.author.id,
       username: r.author.username,
       displayName: r.author.display_name || r.author.username,
-      avatar: r.author.avatar_url || FALLBACK_AVATAR,
+      avatar: r.author.avatar_url || '',
       bio: '',
       verified: Boolean(r.author.is_verified),
       location: r.author.location || undefined,

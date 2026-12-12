@@ -1,5 +1,4 @@
 import { apiClient, type PaginatedData } from '../../../services/api/apiClient'
-import { FALLBACK_AVATAR } from '../../../utils/constants'
 import type { StoryGroup, StorySlide } from '../types/story.types'
 
 interface BackendStoryAuthor {
@@ -68,7 +67,7 @@ export const storyService = {
         id: g.user.id,
         username: g.user.username,
         displayName: g.user.display_name || g.user.username,
-        avatar: g.user.avatar_url || FALLBACK_AVATAR,
+        avatar: g.user.avatar_url || '',
         bio: '',
         verified: Boolean(g.user.is_verified),
         followersCount: 0,
