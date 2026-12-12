@@ -1,5 +1,8 @@
 import {
   Bookmark,
+  Copy,
+  Film,
+  Flag,
   Heart,
   MapPin,
   MessageCircle,
@@ -7,77 +10,129 @@ import {
   Music2,
   Pause,
   Play,
-  Repeat2,
+  Plus,
   Send,
+  Trash2,
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type TouchEvent, type WheelEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type TouchEvent, type WheelEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AppLayout } from '../../../components/layout/AppLayout'
 import { VerifiedBadge } from '../../../components/shared/VerifiedBadge'
 import { Avatar } from '../../../components/ui/Avatar'
-import { AvatarGroup } from '../../../components/ui/AvatarGroup'
+import { Button } from '../../../components/ui/Button'
+import { Dropdown } from '../../../components/ui/Dropdown'
+import { EmptyState } from '../../../components/ui/EmptyState'
+import { ErrorState } from '../../../components/ui/ErrorState'
 import { IconButton } from '../../../components/ui/IconButton'
+import { Input } from '../../../components/ui/Input'
 import { Modal } from '../../../components/ui/Modal'
+import { Spinner } from '../../../components/ui/Spinner'
+import { Textarea } from '../../../components/ui/Textarea'
 import { useAuth } from '../../../context/AuthContext'
 import { useUI } from '../../../context/UIContext'
-import { MOCK_USERS } from '../../../services/mock/mockData'
 import { formatCompactNumber } from '../../../utils/formatNumber'
-import { MOCK_REELS } from '../data/mockReels'
+import { ReportDialog } from '../../moderation/components/ReportDialog'
+import { reelService, type BackendReelComment } from '../services/reelService'
 import type { Reel } from '../types/reel.types'
 
 export function ReelsPage() {
-  const { isFollowing, toggleFollow } = useAuth()
+  const { user, isAuthenticated, isFollowing, toggleFollow } = useAuth()
   const { showToast } = useUI()
-  const [reels, setReels] = useState<Reel[]>(MOCK_REELS)
+  const [reels, setReels] = useState<Reel[]>([])
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [hasMore, setHasMore] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
   const [activeIndex, setActiveIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(true)
   const [isMuted, setIsMuted] = useState(true)
-  const [reposts, setReposts] = useState<Record<string, boolean>>({})
   const [commentReel, setCommentReel] = useState<Reel | null>(null)
+  const [comments, setComments] = useState<BackendReelComment[]>([])
+  const [reportReel, setReportReel] = useState<Reel | null>(null)
   const [commentDraft, setCommentDraft] = useState('')
-  const [translated, setTranslated] = useState(false)
   const [direction, setDirection] = useState<'next' | 'prev'>('next')
   const [outgoingIndex, setOutgoingIndex] = useState<number | null>(null)
+
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [videoFile, setVideoFile] = useState<File | null>(null)
+  const [uploadTitle, setUploadTitle] = useState('')
+  const [uploadCaption, setUploadCaption] = useState('')
+  const [isUploading, setIsUploading] = useState(false)
+
   const wheelLockRef = useRef(false)
   const touchStartYRef = useRef<number | null>(null)
 
+  const loadReels = useCallback(async () => {
+    setIsLoading(true)
+    setError(null)
+    try {
+      const res = await reelService.getFeed()
+      setReels(res.reels)
+      setNextCursor(res.nextCursor)
+      setHasMore(res.hasMore)
+      setActiveIndex(0)
+    } catch {
+      setError('Unable to load reels feed.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadReels()
+  }, [loadReels])
+
   const currentReel = reels[activeIndex]
+  const currentReelId = currentReel?.id
   const outgoingReel = outgoingIndex !== null ? reels[outgoingIndex] : null
-  const activeChatAvatars = MOCK_USERS.slice(0, 3).map((u) => ({
-    id: u.id,
-    name: u.displayName,
-    avatar: u.avatar,
-  }))
 
-  const triggerSlide = (nextIdx: number, dir: 'next' | 'prev') => {
-    setOutgoingIndex(activeIndex)
-    setDirection(dir)
-    setActiveIndex(nextIdx)
-    setTranslated(false)
-    window.setTimeout(() => {
-      setOutgoingIndex(null)
-    }, 390)
-  }
+  useEffect(() => {
+    if (currentReelId) {
+      void reelService.recordView(currentReelId).catch(() => {})
+    }
+  }, [currentReelId])
 
-  const goNext = () => {
+  const triggerSlide = useCallback(
+    (nextIdx: number, dir: 'next' | 'prev') => {
+      if (reels.length === 0) return
+      setOutgoingIndex(activeIndex)
+      setDirection(dir)
+      setActiveIndex(nextIdx)
+      window.setTimeout(() => setOutgoingIndex(null), 390)
+
+      if (hasMore && nextCursor && nextIdx >= reels.length - 2) {
+        void reelService.getFeed({ cursor: nextCursor }).then((res) => {
+          setReels((prev) => {
+            const seen = new Set(prev.map((r) => r.id))
+            return [...prev, ...res.reels.filter((r) => !seen.has(r.id))]
+          })
+          setNextCursor(res.nextCursor)
+          setHasMore(res.hasMore)
+        })
+      }
+    },
+    [activeIndex, reels.length, hasMore, nextCursor],
+  )
+
+  const goNext = useCallback(() => {
+    if (reels.length <= 1) return
     triggerSlide((activeIndex + 1) % reels.length, 'next')
-  }
+  }, [activeIndex, reels.length, triggerSlide])
 
-  const goPrev = () => {
+  const goPrev = useCallback(() => {
+    if (reels.length <= 1) return
     triggerSlide((activeIndex - 1 + reels.length) % reels.length, 'prev')
-  }
+  }, [activeIndex, reels.length, triggerSlide])
 
   const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
     if (commentReel || wheelLockRef.current) return
     if (Math.abs(e.deltaY) < 24) return
     wheelLockRef.current = true
-    if (e.deltaY > 0) {
-      goNext()
-    } else {
-      goPrev()
-    }
+    if (e.deltaY > 0) goNext()
+    else goPrev()
     window.setTimeout(() => {
       wheelLockRef.current = false
     }, 450)
@@ -93,132 +148,142 @@ export function ReelsPage() {
     const deltaY = touchStartYRef.current - endY
     touchStartYRef.current = null
     if (Math.abs(deltaY) < 40) return
-    if (deltaY > 0) {
-      goNext()
-    } else {
-      goPrev()
-    }
+    if (deltaY > 0) goNext()
+    else goPrev()
   }
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (commentReel) return
+      if (commentReel || uploadOpen || reportReel) return
       if (e.key === 'ArrowDown') goNext()
       if (e.key === 'ArrowUp') goPrev()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  })
+  }, [commentReel, uploadOpen, reportReel, goNext, goPrev])
 
-  const toggleLike = (id: string) => {
+  const handleToggleLike = async (reel: Reel) => {
+    const wasLiked = reel.isLiked
     setReels((prev) =>
       prev.map((r) =>
-        r.id === id
-          ? { ...r, isLiked: !r.isLiked, likesCount: r.likesCount + (r.isLiked ? -1 : 1) }
+        r.id === reel.id
+          ? { ...r, isLiked: !wasLiked, likesCount: Math.max(0, r.likesCount + (wasLiked ? -1 : 1)) }
           : r,
       ),
     )
+    try {
+      await reelService.toggleLike(reel.id, wasLiked)
+    } catch {
+      showToast('Sign in to like reels', { variant: 'error' })
+    }
   }
 
-  const toggleBookmark = (id: string) => {
+  const handleToggleBookmark = async (reel: Reel) => {
+    const wasSaved = reel.isBookmarked
     setReels((prev) =>
-      prev.map((r) => {
-        if (r.id !== id) return r
-        const next = !r.isBookmarked
-        showToast(next ? 'Reel saved' : 'Removed from saved reels', { variant: 'info' })
-        return { ...r, isBookmarked: next }
-      }),
+      prev.map((r) => (r.id === reel.id ? { ...r, isBookmarked: !wasSaved } : r)),
     )
+    try {
+      await reelService.toggleSave(reel.id, wasSaved)
+      showToast(!wasSaved ? 'Saved to bookmarks' : 'Removed from bookmarks', { variant: 'info' })
+    } catch {
+      showToast('Sign in to save reels', { variant: 'error' })
+    }
   }
 
-  const toggleRepost = (id: string) => {
-    setReposts((prev) => {
-      const next = !prev[id]
-      showToast(next ? 'Reposted to your profile' : 'Removed repost', { variant: 'info' })
-      return { ...prev, [id]: next }
-    })
+  const openComments = async (reel: Reel) => {
+    setCommentReel(reel)
+    try {
+      const res = await reelService.getComments(reel.id)
+      setComments(res.results ?? [])
+    } catch {
+      setComments([])
+    }
   }
 
-  const renderReelSlide = (reel: Reel, animClass: string, isOutgoing = false) => {
+  const handleAddComment = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!commentReel || !commentDraft.trim()) return
+    try {
+      const created = await reelService.addComment(commentReel.id, commentDraft.trim())
+      setComments((prev) => [created, ...prev])
+      setReels((prev) =>
+        prev.map((r) =>
+          r.id === commentReel.id ? { ...r, commentsCount: r.commentsCount + 1 } : r,
+        ),
+      )
+      setCommentDraft('')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to post comment.', {
+        variant: 'error',
+      })
+    }
+  }
+
+  const handleUploadReel = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!videoFile || isUploading) return
+    setIsUploading(true)
+    try {
+      const created = await reelService.uploadReel({
+        videoFile,
+        title: uploadTitle.trim() || undefined,
+        caption: uploadCaption.trim() || undefined,
+      })
+      setReels((prev) => [created, ...prev])
+      setActiveIndex(0)
+      setUploadOpen(false)
+      setVideoFile(null)
+      setUploadTitle('')
+      setUploadCaption('')
+      showToast('Reel uploaded!', { variant: 'success' })
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to upload reel.', {
+        variant: 'error',
+      })
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  const renderReelPlayer = (reel: Reel) => {
     const following = isFollowing(reel.author.id)
+    const isOwn = user?.id === reel.author.id
+
     return (
-      <div
-        key={`${reel.id}-${isOutgoing ? 'out' : 'in'}`}
-        className={`flex items-end justify-center gap-4 lg:gap-6 w-full ${
-          isOutgoing ? 'absolute inset-0 pointer-events-none px-4 py-4 pb-20 lg:pb-4 items-center' : ''
-        } ${animClass}`}
-      >
-        {/* Outside Left Creator Info */}
-        <div className="hidden md:flex flex-col justify-end w-60 lg:w-64 shrink-0 pb-3 space-y-2.5">
-          <div className="flex items-center gap-2.5">
-            <Link to={`/profile/${reel.author.username}`} className="shrink-0">
-              <Avatar src={reel.author.avatar} name={reel.author.displayName} size="sm" />
-            </Link>
-            <Link
-              to={`/profile/${reel.author.username}`}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-primary)] hover:underline truncate"
-            >
-              <span className="truncate">{reel.author.username}</span>
-              {reel.author.verified && <VerifiedBadge />}
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                const next = toggleFollow(reel.author.id)
-                showToast(
-                  next
-                    ? `Following ${reel.author.displayName}`
-                    : `Unfollowed ${reel.author.displayName}`,
-                  { variant: next ? 'success' : 'info' },
-                )
-              }}
-              className="text-xs font-semibold text-[var(--accent-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
-            >
-              {following ? 'Following' : 'Follow'}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-            <MapPin className="h-3 w-3 shrink-0" />
-            <span className="truncate">{reel.author.location ?? reel.audioTrack}</span>
-          </div>
-
-          <p className="text-xs text-[var(--text-primary)] leading-relaxed line-clamp-3">
-            {translated ? `${reel.caption} (Translated)` : reel.caption}
-          </p>
-
-          <button
-            type="button"
-            onClick={() => setTranslated((t) => !t)}
-            className="text-left text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-secondary)] cursor-pointer"
-          >
-            {translated ? 'See original' : 'See translation'}
-          </button>
-        </div>
-
-        {/* Center 9:16 Video Card */}
+      <div className="flex items-end justify-center gap-4 h-full max-h-[820px]">
         <div
           onClick={() => setIsPlaying((p) => !p)}
-          className="relative w-full max-w-[390px] aspect-[9/16] max-h-[86dvh] rounded-xl overflow-hidden bg-black border border-[var(--border-default)] shadow-[var(--shadow-modal)] cursor-pointer select-none"
+          className="relative h-full w-[min(92vw,420px)] md:w-[390px] lg:w-[410px] rounded-2xl overflow-hidden bg-black border border-[var(--border-default)] shadow-[var(--shadow-modal)] cursor-pointer select-none"
         >
-          <img
-            src={reel.posterUrl}
-            alt={reel.title}
-            className={`h-full w-full object-cover transition-transform duration-700 ${
-              isPlaying ? 'scale-[1.03]' : 'scale-100 brightness-90'
-            }`}
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15" />
+          {reel.videoUrl ? (
+            <video
+              src={reel.videoUrl}
+              poster={reel.thumbnail || undefined}
+              autoPlay={isPlaying}
+              loop
+              muted={isMuted}
+              playsInline
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <img
+              src={reel.thumbnail}
+              alt={reel.title}
+              className="h-full w-full object-cover"
+            />
+          )}
+
+          <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none" />
 
           {!isPlaying && (
-            <div className="absolute inset-0 flex items-center justify-center">
+            <div className="absolute inset-0 flex items-center justify-center bg-black/25">
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/55 backdrop-blur-xs text-white">
                 <Play className="h-7 w-7 fill-white ml-1" />
               </span>
             </div>
           )}
 
-          {/* Mobile-only Bottom Creator Overlay */}
           <div
             className="md:hidden absolute bottom-4 left-4 right-14 space-y-1.5"
             onClick={(e) => e.stopPropagation()}
@@ -226,13 +291,15 @@ export function ReelsPage() {
             <div className="flex items-center gap-2">
               <Avatar src={reel.author.avatar} name={reel.author.displayName} size="sm" />
               <span className="text-xs font-semibold text-white">{reel.author.username}</span>
-              <button
-                type="button"
-                onClick={() => toggleFollow(reel.author.id)}
-                className="text-xs font-semibold text-[var(--accent-secondary)] cursor-pointer"
-              >
-                {following ? 'Following' : 'Follow'}
-              </button>
+              {!isOwn && (
+                <button
+                  type="button"
+                  onClick={() => toggleFollow(reel.author.id)}
+                  className="text-xs font-semibold text-[var(--accent-secondary)] cursor-pointer"
+                >
+                  {following ? 'Following' : 'Follow'}
+                </button>
+              )}
             </div>
             <p className="text-xs text-white/90 line-clamp-2">{reel.caption}</p>
             <p className="flex items-center gap-1 text-[11px] text-white/70">
@@ -263,105 +330,149 @@ export function ReelsPage() {
           )}
         </div>
 
-        {/* Outside Right Action Column */}
-        <div className="md:w-60 lg:w-64 shrink-0 flex justify-start">
-          <div className="flex flex-col items-center gap-3.5 pb-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => toggleLike(reel.id)}
-              className="flex flex-col items-center gap-1 cursor-pointer"
-              aria-label="Like reel"
+        <div className="flex flex-col items-center gap-4 pb-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleToggleLike(reel)}
+            className="flex flex-col items-center gap-1 cursor-pointer"
+            aria-label="Like reel"
+          >
+            <span
+              className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[var(--bg-hover)] ${
+                reel.isLiked ? 'text-[var(--accent-pink)]' : 'text-[var(--text-primary)]'
+              }`}
             >
-              <span
-                className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--bg-hover)] transition-colors ${
-                  reel.isLiked ? 'text-[var(--accent-pink)]' : 'text-[var(--text-primary)]'
-                }`}
-              >
-                <Heart className={`h-6 w-6 ${reel.isLiked ? 'fill-current' : ''}`} />
-              </span>
-              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                {formatCompactNumber(reel.likesCount)}
-              </span>
-            </button>
+              <Heart className={`h-6 w-6 ${reel.isLiked ? 'fill-current' : ''}`} />
+            </span>
+            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+              {formatCompactNumber(reel.likesCount)}
+            </span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setCommentReel(reel)}
-              className="flex flex-col items-center gap-1 cursor-pointer"
-              aria-label="Comment on reel"
+          <button
+            type="button"
+            onClick={() => void openComments(reel)}
+            className="flex flex-col items-center gap-1 cursor-pointer"
+            aria-label="Comment on reel"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
+              <MessageCircle className="h-6 w-6" />
+            </span>
+            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+              {formatCompactNumber(reel.commentsCount)}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              void reelService.shareReel(reel.id).catch(() => {})
+              showToast('Reel link copied!', { variant: 'success' })
+            }}
+            className="flex flex-col items-center gap-1 cursor-pointer"
+            aria-label="Share reel"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
+              <Send className="h-6 w-6" />
+            </span>
+            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+              {formatCompactNumber(reel.sharesCount)}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleToggleBookmark(reel)}
+            className="flex flex-col items-center gap-1 cursor-pointer"
+            aria-label="Bookmark reel"
+          >
+            <span
+              className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--bg-hover)] ${
+                reel.isBookmarked ? 'text-[var(--accent-secondary)]' : 'text-[var(--text-primary)]'
+              }`}
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
-                <MessageCircle className="h-6 w-6" />
-              </span>
-              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                {formatCompactNumber(reel.commentsCount)}
-              </span>
-            </button>
+              <Bookmark className={`h-6 w-6 ${reel.isBookmarked ? 'fill-current' : ''}`} />
+            </span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => toggleRepost(reel.id)}
-              className="flex flex-col items-center gap-1 cursor-pointer"
-              aria-label="Repost reel"
-            >
-              <span
-                className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--bg-hover)] ${
-                  reposts[reel.id] ? 'text-[var(--color-success)]' : 'text-[var(--text-primary)]'
-                }`}
-              >
-                <Repeat2 className="h-6 w-6" />
-              </span>
-              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                {reposts[reel.id] ? 296 : 295}
-              </span>
-            </button>
+          <Dropdown
+            trigger={<IconButton icon={<MoreHorizontal className="h-5 w-5" />} label="More options" />}
+            items={[
+              {
+                id: 'copy-reel',
+                label: 'Copy reel link',
+                icon: <Copy className="h-3.5 w-3.5" />,
+                onClick: () => showToast('Reel link copied!', { variant: 'success' }),
+              },
+              ...(isOwn
+                ? [
+                    {
+                      id: 'delete-reel',
+                      label: 'Delete reel',
+                      icon: <Trash2 className="h-3.5 w-3.5" />,
+                      danger: true,
+                      onClick: () => {
+                        void reelService.deleteReel(reel.id).then(() => {
+                          setReels((prev) => prev.filter((r) => r.id !== reel.id))
+                          setActiveIndex(0)
+                          showToast('Reel deleted', { variant: 'info' })
+                        })
+                      },
+                    },
+                  ]
+                : [
+                    {
+                      id: 'report-reel',
+                      label: 'Report reel',
+                      icon: <Flag className="h-3.5 w-3.5" />,
+                      danger: true,
+                      onClick: () => setReportReel(reel),
+                    },
+                  ]),
+            ]}
+          />
+        </div>
 
-            <button
-              type="button"
-              onClick={() => showToast('Reel link copied!', { variant: 'success' })}
-              className="flex flex-col items-center gap-1 cursor-pointer"
-              aria-label="Share reel"
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
-                <Send className="h-6 w-6" />
-              </span>
-              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                {formatCompactNumber(reel.sharesCount)}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => toggleBookmark(reel.id)}
-              className="flex flex-col items-center gap-1 cursor-pointer"
-              aria-label="Bookmark reel"
-            >
-              <span
-                className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--bg-hover)] ${
-                  reel.isBookmarked ? 'text-[var(--accent-secondary)]' : 'text-[var(--text-primary)]'
-                }`}
-              >
-                <Bookmark className={`h-6 w-6 ${reel.isBookmarked ? 'fill-current' : ''}`} />
-              </span>
-            </button>
-
-            <IconButton
-              icon={<MoreHorizontal className="h-5 w-5" />}
-              label="More options"
-              onClick={() => showToast('Reel options', { variant: 'info' })}
-            />
-
-            <Link
-              to={`/profile/${reel.author.username}`}
-              className="rounded-lg overflow-hidden border border-[var(--border-default)]"
-            >
-              <img
-                src={reel.author.avatar}
-                alt={reel.author.displayName}
-                className="h-7 w-7 object-cover"
-              />
-            </Link>
+        <div className="hidden lg:flex flex-col justify-between h-full w-64 py-2 shrink-0">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2.5">
+              <Link to={`/profile/${reel.author.username}`}>
+                <Avatar src={reel.author.avatar} name={reel.author.displayName} size="md" />
+              </Link>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    to={`/profile/${reel.author.username}`}
+                    className="text-sm font-semibold text-[var(--text-primary)] hover:underline truncate"
+                  >
+                    {reel.author.username}
+                  </Link>
+                  {reel.author.verified && <VerifiedBadge />}
+                </div>
+                {reel.author.location && (
+                  <p className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                    <MapPin className="h-3 w-3" />
+                    <span>{reel.author.location}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{reel.caption}</p>
+            <p className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+              <Music2 className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
+              <span className="truncate">{reel.audioTrack}</span>
+            </p>
           </div>
+          {isAuthenticated && (
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => setUploadOpen(true)}
+            >
+              Upload Reel
+            </Button>
+          )}
         </div>
       </div>
     )
@@ -370,79 +481,124 @@ export function ReelsPage() {
   return (
     <AppLayout title="Reels" hideDesktopHeader>
       <div
+        className="relative h-[calc(100dvh-7.5rem)] lg:h-[calc(100dvh-2rem)] flex items-center justify-center overflow-hidden px-2 py-2"
         onWheel={handleWheel}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative flex min-h-[calc(100dvh-8rem)] lg:h-dvh w-full items-center justify-center px-4 py-4 pb-20 lg:pb-4 overflow-hidden"
       >
-        {outgoingReel &&
-          renderReelSlide(
-            outgoingReel,
-            direction === 'next' ? 'animate-reel-out-next' : 'animate-reel-out-prev',
-            true,
-          )}
-        {renderReelSlide(
-          currentReel,
-          outgoingReel
-            ? direction === 'next'
-              ? 'animate-reel-in-next'
-              : 'animate-reel-in-prev'
-            : '',
-          false,
+        {isLoading ? (
+          <Spinner size="lg" />
+        ) : error ? (
+          <ErrorState message={error} onRetry={() => void loadReels()} />
+        ) : !currentReel ? (
+          <EmptyState
+            icon={<Film className="h-6 w-6" />}
+            title="No reels available"
+            description="Upload a short vertical video to get started."
+            actionLabel={isAuthenticated ? 'Upload Reel' : undefined}
+            onAction={isAuthenticated ? () => setUploadOpen(true) : undefined}
+          />
+        ) : (
+          <div className="relative h-full w-full flex items-center justify-center">
+            {outgoingReel && (
+              <div
+                key={`out-${outgoingReel.id}`}
+                className={`absolute inset-0 flex items-center justify-center pointer-events-none ${
+                  direction === 'next' ? 'animate-reel-exit-next' : 'animate-reel-exit-prev'
+                }`}
+              >
+                {renderReelPlayer(outgoingReel)}
+              </div>
+            )}
+            <div
+              key={`in-${currentReel.id}`}
+              className={`h-full flex items-center justify-center ${
+                direction === 'next' ? 'animate-reel-enter-next' : 'animate-reel-enter-prev'
+              }`}
+            >
+              {renderReelPlayer(currentReel)}
+            </div>
+          </div>
         )}
-
-        {/* Bottom-Right Floating Messages Pill */}
-        <Link
-          to="/messages"
-          className="hidden lg:inline-flex items-center gap-3 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] px-4 py-2.5 shadow-[var(--shadow-dropdown)] hover:border-[var(--accent-violet)]/50 transition-all absolute bottom-5 right-6"
-        >
-          <Send className="h-4 w-4 text-[var(--text-primary)]" />
-          <span className="text-sm font-semibold text-[var(--text-primary)]">Messages</span>
-          <AvatarGroup users={activeChatAvatars} max={3} size="xs" />
-        </Link>
       </div>
 
       <Modal
         isOpen={Boolean(commentReel)}
         onClose={() => setCommentReel(null)}
-        title={`Comments · ${commentReel?.title ?? ''}`}
+        title={commentReel ? `Comments (${commentReel.commentsCount})` : 'Comments'}
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!commentDraft.trim() || !commentReel) return
-            setReels((prev) =>
-              prev.map((r) =>
-                r.id === commentReel.id ? { ...r, commentsCount: r.commentsCount + 1 } : r,
-              ),
-            )
-            setCommentDraft('')
-            setCommentReel(null)
-            showToast('Comment posted to reel', { variant: 'success' })
-          }}
-          className="space-y-3"
-        >
-          <p className="text-xs text-[var(--text-secondary)]">
-            Join the conversation with {commentReel?.author.displayName} and{' '}
-            {commentReel?.commentsCount} others.
-          </p>
-          <input
-            type="text"
-            value={commentDraft}
-            onChange={(e) => setCommentDraft(e.target.value)}
-            placeholder="Write a comment..."
-            className="h-10 w-full rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] px-3 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-violet)]"
+        <div className="space-y-4">
+          <div className="max-h-64 overflow-y-auto space-y-2.5">
+            {comments.length === 0 ? (
+              <p className="text-xs text-[var(--text-secondary)]">No comments yet.</p>
+            ) : (
+              comments.map((c) => (
+                <div key={c.id} className="rounded-xl bg-[var(--bg-elevated)] p-2.5 text-xs">
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    @{c.author.username}
+                  </span>{' '}
+                  <span className="text-[var(--text-secondary)]">{c.content}</span>
+                </div>
+              ))
+            )}
+          </div>
+          <form onSubmit={handleAddComment} className="flex gap-2">
+            <input
+              type="text"
+              value={commentDraft}
+              onChange={(e) => setCommentDraft(e.target.value)}
+              placeholder="Write a comment..."
+              className="h-9 flex-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] px-3 text-xs text-[var(--text-primary)]"
+            />
+            <Button type="submit" size="sm">
+              Post
+            </Button>
+          </form>
+        </div>
+      </Modal>
+
+      <Modal isOpen={uploadOpen} onClose={() => setUploadOpen(false)} title="Upload Reel">
+        <form onSubmit={handleUploadReel} className="space-y-4">
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-[var(--text-secondary)]">
+              Video File (MP4/MOV/WebM)
+            </label>
+            <input
+              type="file"
+              accept="video/*"
+              onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+              className="block w-full text-xs text-[var(--text-secondary)]"
+            />
+          </div>
+          <Input
+            label="Title"
+            value={uploadTitle}
+            onChange={(e) => setUploadTitle(e.target.value)}
           />
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              className="rounded-xl vc-gradient-bg px-4 py-2 text-xs font-semibold text-white cursor-pointer"
-            >
-              Post Comment
-            </button>
+          <Textarea
+            label="Caption"
+            rows={3}
+            value={uploadCaption}
+            onChange={(e) => setUploadCaption(e.target.value)}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setUploadOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={!videoFile} isLoading={isUploading}>
+              Publish Reel
+            </Button>
           </div>
         </form>
       </Modal>
+
+      <ReportDialog
+        isOpen={Boolean(reportReel)}
+        onClose={() => setReportReel(null)}
+        targetType="reel"
+        targetId={reportReel?.id ?? ''}
+        targetLabel={reportReel ? `@${reportReel.author.username}'s reel` : undefined}
+      />
     </AppLayout>
   )
 }

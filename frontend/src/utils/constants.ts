@@ -2,6 +2,7 @@ export const APP_NAME = 'VIBE-CIRCLE'
 
 export const STORAGE_KEYS = {
   AUTH_USER: 'vc_auth_user',
+  AUTH_TOKENS: 'vc_auth_tokens',
   THEME: 'vc_theme',
   FOLLOWING_IDS: 'vc_following_ids',
   LIKED_POST_IDS: 'vc_liked_post_ids',

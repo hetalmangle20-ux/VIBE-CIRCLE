@@ -6,7 +6,15 @@ backend/__pycache__/
 *$py.class
 backend/db.sqlite3
 backend/.env
+backend/static/
+backend/media/
+backend/logs/
 .env
+*.sql
+*.dump
+*.bak
+*.pem
+*.key
 
 # Node / Vite / React
 frontend/node_modules/

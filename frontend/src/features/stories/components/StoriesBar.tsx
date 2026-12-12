@@ -6,16 +6,9 @@ import { Input } from '../../../components/ui/Input'
 import { Modal } from '../../../components/ui/Modal'
 import { useAuth } from '../../../context/AuthContext'
 import { useUI } from '../../../context/UIContext'
-import { FALLBACK_MEDIA } from '../../../utils/constants'
 import { storyService } from '../services/storyService'
 import type { StoryGroup } from '../types/story.types'
 import { StoryViewer } from './StoryViewer'
-
-const PRESET_STORY_IMAGES = [
-  'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=900&q=85',
-  'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=85',
-  'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=85',
-]
 
 export function StoriesBar() {
   const { user } = useAuth()
@@ -24,42 +17,52 @@ export function StoriesBar() {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [caption, setCaption] = useState('')
-  const [selectedImage, setSelectedImage] = useState(PRESET_STORY_IMAGES[0])
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
+
+  const loadStories = useCallback(async () => {
+    try {
+      const feed = await storyService.getStoriesFeed()
+      setStories(feed)
+    } catch {
+      // Keep current state if unauthenticated or offline
+    }
+  }, [])
 
   useEffect(() => {
-    storyService.getStories().then(setStories)
+    void loadStories()
+  }, [loadStories])
+
+  const handleMarkSeen = useCallback((groupId: string) => {
+    setStories((prev) => prev.map((g) => (g.id === groupId ? { ...g, seen: true } : g)))
   }, [])
 
-  const handleMarkSeen = useCallback((storyId: string) => {
-    setStories(storyService.markSeen(storyId))
-  }, [])
-
-  const handleCreateStory = () => {
-    if (!user) return
-    const newStory: StoryGroup = {
-      id: `st-${Date.now()}`,
-      user,
-      seen: false,
-      slides: [
-        {
-          id: `sl-${Date.now()}`,
-          mediaUrl: selectedImage || FALLBACK_MEDIA,
-          caption: caption.trim() || 'Sharing a quick vibe.',
-          createdAt: new Date().toISOString(),
-        },
-      ],
+  const handleCreateStory = async () => {
+    if (!user || !selectedFile || isUploading) return
+    setIsUploading(true)
+    try {
+      await storyService.createStory({
+        file: selectedFile,
+        caption: caption.trim() || undefined,
+      })
+      await loadStories()
+      setCaption('')
+      setSelectedFile(null)
+      setIsCreateOpen(false)
+      showToast('Story published!', { variant: 'success' })
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to publish story.', {
+        variant: 'error',
+      })
+    } finally {
+      setIsUploading(false)
     }
-    setStories(storyService.addStory(newStory))
-    setCaption('')
-    setIsCreateOpen(false)
-    showToast('Story published!', { variant: 'success' })
   }
 
   return (
     <>
       <div className="py-2">
         <div className="flex items-center gap-4 sm:gap-5 overflow-x-auto vc-scrollbar-hide py-1 px-1">
-          {/* Create Story */}
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
@@ -81,7 +84,6 @@ export function StoriesBar() {
             </span>
           </button>
 
-          {/* Story Avatars */}
           {stories.map((story, idx) => (
             <button
               key={story.id}
@@ -89,14 +91,22 @@ export function StoriesBar() {
               onClick={() => setActiveIndex(idx)}
               className="flex flex-col items-center gap-2 shrink-0 w-20 cursor-pointer group"
             >
-              <Avatar
-                src={story.user.avatar}
-                name={story.user.displayName}
-                size="xl"
-                storyRing
-                storySeen={story.seen}
-                className="[&_img]:!h-[70px] [&_img]:!w-[70px] [&>div>div>div]:!h-[70px] [&>div>div>div]:!w-[70px]"
-              />
+              <div
+                className={`p-[3px] rounded-full transition-transform duration-150 group-hover:scale-105 ${
+                  story.seen
+                    ? 'bg-[var(--border-default)]'
+                    : 'bg-gradient-to-tr from-[#F59E0B] via-[#EC4899] to-[#7C3AED]'
+                }`}
+              >
+                <div className="rounded-full bg-[var(--bg-primary)] p-[2px]">
+                  <Avatar
+                    src={story.user.avatar}
+                    name={story.user.displayName}
+                    size="xl"
+                    className="[&>div]:!h-[66px] [&>div]:!w-[66px]"
+                  />
+                </div>
+              </div>
               <span className="text-xs font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] truncate w-full text-center">
                 {story.user.username}
               </span>
@@ -105,12 +115,13 @@ export function StoriesBar() {
         </div>
       </div>
 
-      {activeIndex !== null && (
+      {activeIndex !== null && stories[activeIndex] && (
         <StoryViewer
           stories={stories}
           initialGroupIndex={activeIndex}
           onClose={() => setActiveIndex(null)}
           onMarkSeen={handleMarkSeen}
+          onDeleted={() => void loadStories()}
         />
       )}
 
@@ -118,39 +129,37 @@ export function StoriesBar() {
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         title="Add to Your Story"
-        description="Choose a backdrop and add a quick caption."
+        description="Upload an image or video story (expires automatically after 24 hours)."
       >
         <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-2.5">
-            {PRESET_STORY_IMAGES.map((url) => (
-              <button
-                key={url}
-                type="button"
-                onClick={() => setSelectedImage(url)}
-                className={`relative aspect-[3/4] rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
-                  selectedImage === url
-                    ? 'border-[var(--accent-violet)] ring-2 ring-[var(--accent-violet)]/30'
-                    : 'border-transparent opacity-75 hover:opacity-100'
-                }`}
-              >
-                <img src={url} alt="Story template" className="h-full w-full object-cover" />
-              </button>
-            ))}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-[var(--text-secondary)]">
+              Story Media (Image or Video)
+            </label>
+            <input
+              type="file"
+              accept="image/*,video/*"
+              onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+              className="block w-full text-xs text-[var(--text-secondary)] file:mr-3 file:rounded-lg file:border file:border-[var(--border-default)] file:bg-[var(--bg-elevated)] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[var(--text-primary)]"
+            />
           </div>
-
           <Input
-            label="Caption"
+            label="Caption (optional)"
             placeholder="What's the vibe right now?"
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
           />
-
           <div className="flex justify-end gap-2">
             <Button variant="secondary" size="sm" onClick={() => setIsCreateOpen(false)}>
               Cancel
             </Button>
-            <Button variant="gradient" size="sm" onClick={handleCreateStory}>
-              Share Story
+            <Button
+              size="sm"
+              disabled={!selectedFile}
+              isLoading={isUploading}
+              onClick={() => void handleCreateStory()}
+            >
+              Publish Story
             </Button>
           </div>
         </div>

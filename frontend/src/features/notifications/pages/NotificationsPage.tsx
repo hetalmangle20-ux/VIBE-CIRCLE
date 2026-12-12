@@ -1,20 +1,24 @@
-import { Bell, CheckCheck, ChevronRight, UserPlus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Bell, CheckCheck, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AppLayout } from '../../../components/layout/AppLayout'
 import { PageContainer } from '../../../components/layout/PageContainer'
-import { FollowButton } from '../../../components/shared/FollowButton'
 import { VerifiedBadge } from '../../../components/shared/VerifiedBadge'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { EmptyState } from '../../../components/ui/EmptyState'
+import { ErrorState } from '../../../components/ui/ErrorState'
+import { IconButton } from '../../../components/ui/IconButton'
+import { Pagination } from '../../../components/ui/Pagination'
+import { Skeleton } from '../../../components/ui/Skeleton'
+import { useAuth } from '../../../context/AuthContext'
 import { useUI } from '../../../context/UIContext'
-import { useLocalStorage } from '../../../hooks/useLocalStorage'
-import { MOCK_USERS } from '../../../services/mock/mockData'
-import { STORAGE_KEYS } from '../../../utils/constants'
+import type { PaginationMeta } from '../../../services/api/apiClient'
 import { formatRelativeTime } from '../../../utils/formatDate'
-import { MOCK_NOTIFICATIONS } from '../data/mockNotifications'
-import type { NotificationItemData } from '../types/notification.types'
+import {
+  notificationService,
+  type BackendNotification,
+} from '../services/notificationService'
 
 type FilterTab = 'all' | 'unread' | 'likes' | 'comments' | 'follows'
 
@@ -26,187 +30,191 @@ const FILTER_PILLS: { id: FilterTab; label: string }[] = [
   { id: 'follows', label: 'Follows' },
 ]
 
-const THUMBNAILS = [
-  'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=160&q=80',
-  'https://images.unsplash.com/photo-1593640408182-31c70c8268f5?auto=format&fit=crop&w=160&q=80',
-  'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=160&q=80',
-]
-
 export function NotificationsPage() {
+  const { isAuthenticated } = useAuth()
   const { showToast } = useUI()
-  const [readIds, setReadIds] = useLocalStorage<string[]>(
-    STORAGE_KEYS.READ_NOTIFICATION_IDS,
-    ['n-4', 'n-5'],
-  )
+
+  const [items, setItems] = useState<BackendNotification[]>([])
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
+  const [page, setPage] = useState(1)
   const [activeTab, setActiveTab] = useState<FilterTab>('all')
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  const items = useMemo(
-    () =>
-      MOCK_NOTIFICATIONS.map((item) => ({
-        ...item,
-        isRead: readIds.includes(item.id),
-      })),
-    [readIds],
-  )
-
-  const unreadCount = items.filter((i) => !i.isRead).length
-
-  const filtered = useMemo(() => {
-    switch (activeTab) {
-      case 'unread':
-        return items.filter((i) => !i.isRead)
-      case 'likes':
-        return items.filter((i) => i.type === 'like')
-      case 'comments':
-        return items.filter((i) => i.type === 'comment' || i.type === 'mention')
-      case 'follows':
-        return items.filter((i) => i.type === 'follow')
-      default:
-        return items
+  const loadNotifications = useCallback(async () => {
+    if (!isAuthenticated) {
+      setIsLoading(false)
+      return
     }
-  }, [items, activeTab])
+    setIsLoading(true)
+    setError(null)
+    try {
+      const res = await notificationService.listNotifications({
+        filter: activeTab,
+        page,
+      })
+      setItems(res.results)
+      setPagination(res.pagination)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load notifications.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [isAuthenticated, activeTab, page])
 
-  const todayItems = filtered.slice(0, 2)
-  const earlierItems = filtered.slice(2)
+  useEffect(() => {
+    void loadNotifications()
+  }, [loadNotifications])
 
-  const markAsRead = (id: string) => {
-    setReadIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+  const unreadCount = items.filter((i) => !i.is_read).length
+
+  const markAsRead = async (id: string) => {
+    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)))
+    await notificationService.markRead(id).catch(() => {})
   }
 
-  const markAllAsRead = () => {
-    setReadIds(MOCK_NOTIFICATIONS.map((n) => n.id))
+  const markAllAsRead = async () => {
+    await notificationService.markAllRead()
+    setItems((prev) => prev.map((n) => ({ ...n, is_read: true })))
     showToast('All notifications marked as read', { variant: 'success' })
   }
 
-  const renderRow = (item: NotificationItemData, idx: number) => (
-    <div
-      key={item.id}
-      onClick={() => markAsRead(item.id)}
-      className={[
-        'flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors cursor-pointer',
-        item.isRead ? 'hover:bg-[var(--bg-hover)]' : 'bg-[var(--accent-violet-soft)]/45',
-      ].join(' ')}
-    >
-      <div className="flex items-center gap-3 min-w-0">
-        <Avatar src={item.actor.avatar} name={item.actor.displayName} size="md" />
-        <div className="min-w-0">
-          <p className="text-sm text-[var(--text-primary)] leading-snug">
-            <Link
-              to={`/profile/${item.actor.username}`}
-              onClick={(e) => e.stopPropagation()}
-              className="font-semibold hover:underline inline-flex items-center gap-1 mr-1"
-            >
-              <span>{item.actor.username}</span>
-              {item.actor.verified && <VerifiedBadge />}
-            </Link>
-            <span className="text-[var(--text-secondary)]">{item.text}</span>{' '}
-            <span className="text-xs text-[var(--text-muted)]">
-              {formatRelativeTime(item.createdAt)}
-            </span>
-          </p>
-          {item.preview && (
-            <p className="mt-0.5 text-xs text-[var(--text-muted)] truncate">{item.preview}</p>
-          )}
-        </div>
-      </div>
+  const handleDelete = async (id: string) => {
+    await notificationService.deleteNotification(id)
+    setItems((prev) => prev.filter((n) => n.id !== id))
+    showToast('Notification removed', { variant: 'info' })
+  }
 
-      <div className="flex items-center gap-2.5 shrink-0">
-        {!item.isRead && <span className="h-2 w-2 rounded-full bg-[var(--accent-violet)]" />}
-        {item.type === 'follow' ? (
-          <FollowButton userId={item.actor.id} displayName={item.actor.displayName} size="sm" />
-        ) : (
-          <Link to={item.targetPath} onClick={(e) => e.stopPropagation()}>
-            <img
-              src={THUMBNAILS[idx % THUMBNAILS.length]}
-              alt="Post preview"
-              className="h-11 w-11 rounded-lg object-cover border border-[var(--border-default)]"
-            />
-          </Link>
-        )}
-      </div>
-    </div>
-  )
+  if (!isAuthenticated) {
+    return (
+      <AppLayout title="Notifications" hideDesktopHeader>
+        <PageContainer maxWidth="narrow" className="pt-8">
+          <EmptyState
+            icon={<Bell className="h-5 w-5" />}
+            title="Sign in to view notifications"
+            description="Activity from your circle appears here once you sign in."
+          />
+        </PageContainer>
+      </AppLayout>
+    )
+  }
 
   return (
-    <AppLayout title="Notifications" showRightSidebar hideDesktopHeader>
-      <PageContainer maxWidth="narrow" className="space-y-5 pt-6">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-2xl font-bold text-[var(--text-primary)]">Notifications</h2>
+    <AppLayout title="Notifications" hideDesktopHeader>
+      <PageContainer maxWidth="narrow" className="space-y-4">
+        <div className="flex items-center justify-between pt-2">
+          <h1 className="text-xl font-bold text-[var(--text-primary)]">Notifications</h1>
           {unreadCount > 0 && (
             <Button
               variant="ghost"
               size="sm"
-              onClick={markAllAsRead}
               leftIcon={<CheckCheck className="h-4 w-4" />}
+              onClick={() => void markAllAsRead()}
             >
               Mark all read
             </Button>
           )}
         </div>
 
-        {/* Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto vc-scrollbar-hide pb-1">
           {FILTER_PILLS.map((pill) => (
             <button
               key={pill.id}
               type="button"
-              onClick={() => setActiveTab(pill.id)}
+              onClick={() => {
+                setActiveTab(pill.id)
+                setPage(1)
+              }}
               className={[
-                'rounded-full px-4 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border',
+                'rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer border',
                 activeTab === pill.id
                   ? 'bg-[var(--text-primary)] text-[var(--bg-primary)] border-transparent'
                   : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-default)] hover:text-[var(--text-primary)]',
               ].join(' ')}
             >
               {pill.label}
-              {pill.id === 'unread' && unreadCount > 0 ? ` (${unreadCount})` : ''}
             </button>
           ))}
         </div>
 
-        {/* Follow Request Row matching reference */}
-        <Link
-          to={`/profile/${MOCK_USERS[2].username}`}
-          className="flex items-center justify-between rounded-xl px-3 py-2.5 hover:bg-[var(--bg-hover)] transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <Avatar src={MOCK_USERS[2].avatar} name={MOCK_USERS[2].displayName} size="md" />
-              <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--accent-violet)] text-white">
-                <UserPlus className="h-2.5 w-2.5" />
-              </span>
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-[var(--text-primary)]">Follow requests</p>
-              <p className="text-xs text-[var(--text-muted)]">@{MOCK_USERS[2].username} + 2 others</p>
-            </div>
+        {isLoading ? (
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-16 w-full" />
+            ))}
           </div>
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[var(--accent-blue)]" />
-            <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
-          </div>
-        </Link>
-
-        {filtered.length === 0 ? (
+        ) : error ? (
+          <ErrorState message={error} onRetry={() => void loadNotifications()} />
+        ) : items.length === 0 ? (
           <EmptyState
-            icon={<Bell className="h-6 w-6" />}
+            icon={<Bell className="h-5 w-5" />}
             title="No notifications here"
-            description="When creators like, comment, or follow your work, updates will appear here."
+            description="When people like, comment, follow, or message you, you'll see it here."
           />
         ) : (
-          <div className="space-y-6">
-            {todayItems.length > 0 && (
-              <section className="space-y-1.5">
-                <h3 className="px-3 text-sm font-bold text-[var(--text-primary)]">Today</h3>
-                {todayItems.map((item, idx) => renderRow(item, idx))}
-              </section>
-            )}
+          <div className="space-y-4">
+            <div className="divide-y divide-[var(--border-default)]/40 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] overflow-hidden">
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => !item.is_read && void markAsRead(item.id)}
+                  className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors ${
+                    !item.is_read ? 'bg-[var(--accent-violet-soft)]/30' : 'hover:bg-[var(--bg-hover)]/50'
+                  }`}
+                >
+                  <Link
+                    to={item.target_path || '/notifications'}
+                    className="flex items-center gap-3 min-w-0 flex-1"
+                  >
+                    <Avatar
+                      src={item.actor?.avatar_url}
+                      name={item.actor?.display_name ?? 'Vibe Circle'}
+                      size="md"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs text-[var(--text-primary)] leading-snug">
+                        {item.actor && (
+                          <span className="inline-flex items-center gap-1 font-semibold mr-1">
+                            {item.actor.username}
+                            {item.actor.is_verified && <VerifiedBadge />}
+                          </span>
+                        )}
+                        <span className="text-[var(--text-secondary)]">{item.text}</span>{' '}
+                        <span className="text-[var(--text-muted)]">
+                          {formatRelativeTime(item.created_at)}
+                        </span>
+                      </p>
+                      {item.preview && (
+                        <p className="mt-0.5 text-[11px] text-[var(--text-muted)] truncate">
+                          {item.preview}
+                        </p>
+                      )}
+                    </div>
+                  </Link>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {!item.is_read && (
+                      <span
+                        className="h-2 w-2 rounded-full bg-[var(--accent-violet)]"
+                        aria-label="Unread"
+                      />
+                    )}
+                    <IconButton
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
+                      label="Delete notification"
+                      size="sm"
+                      onClick={() => void handleDelete(item.id)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
 
-            {earlierItems.length > 0 && (
-              <section className="space-y-1.5">
-                <h3 className="px-3 text-sm font-bold text-[var(--text-primary)]">This week</h3>
-                {earlierItems.map((item, idx) => renderRow(item, idx + 2))}
-              </section>
+            {pagination && (
+              <Pagination
+                currentPage={pagination.page}
+                totalPages={pagination.total_pages}
+                onPageChange={setPage}
+              />
             )}
           </div>
         )}

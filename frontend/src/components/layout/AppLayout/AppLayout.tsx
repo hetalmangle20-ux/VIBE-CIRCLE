@@ -47,7 +47,7 @@ export function AppLayout({
 
       {/* Desktop Right Sidebar - independent scroll, hidden scrollbar */}
       {showRightSidebar && (
-        <div className="hidden xl:flex w-[380px] shrink-0 h-dvh overflow-y-auto vc-scrollbar-hide justify-center">
+        <div className="hidden xl:flex w-[400px] shrink-0 h-dvh overflow-y-auto vc-scrollbar-hide justify-start pl-2 pr-8">
           <RightSidebar />
         </div>
       )}

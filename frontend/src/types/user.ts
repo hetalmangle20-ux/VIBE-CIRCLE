@@ -16,6 +16,8 @@ export interface User {
   postsCount: number
   joinedAt: string
   role?: string
+  isStaff?: boolean
+  isSuperuser?: boolean
 }
 
 export interface AuthUser extends User {

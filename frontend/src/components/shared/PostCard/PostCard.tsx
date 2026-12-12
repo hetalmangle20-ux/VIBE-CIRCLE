@@ -1,18 +1,22 @@
-import { Copy, Flag, MapPin, MoreHorizontal, Trash2, UserPlus } from 'lucide-react'
+import { Copy, Flag, MapPin, MoreHorizontal, Pencil, Trash2, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../context/AuthContext'
 import { useUI } from '../../../context/UIContext'
 import { formatRelativeTime } from '../../../utils/formatDate'
 import { Avatar } from '../../ui/Avatar'
+import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { Dropdown, type DropdownItem } from '../../ui/Dropdown'
 import { IconButton } from '../../ui/IconButton'
+import { Modal } from '../../ui/Modal'
+import { Textarea } from '../../ui/Textarea'
 import { CommentSection } from '../CommentSection'
 import { Hashtag } from '../Hashtag'
 import { PostActions } from '../PostActions'
 import { PostMedia } from '../PostMedia'
 import { VerifiedBadge } from '../VerifiedBadge'
+import { ReportDialog } from '../../../features/moderation/components/ReportDialog'
 import type { PostCardProps } from './PostCard.types'
 
 export function PostCard({
@@ -20,11 +24,18 @@ export function PostCard({
   onToggleLike,
   onToggleBookmark,
   onAddComment,
+  onLoadComments,
+  onEditPost,
   onDeletePost,
+  onSharePost,
 }: PostCardProps) {
   const { user, toggleFollow, isFollowing } = useAuth()
   const { showToast } = useUI()
   const [showComments, setShowComments] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [editCaption, setEditCaption] = useState(post.caption)
+  const [isSavingEdit, setIsSavingEdit] = useState(false)
 
   const isOwnPost = user?.id === post.author.id
 
@@ -61,7 +72,20 @@ export function PostCard({
             label: 'Report post',
             icon: <Flag className="h-3.5 w-3.5" />,
             danger: true,
-            onClick: () => showToast('Report submitted for review', { variant: 'warning' }),
+            onClick: () => setReportOpen(true),
+          },
+        ]
+      : []),
+    ...(isOwnPost && onEditPost
+      ? [
+          {
+            id: 'edit',
+            label: 'Edit post',
+            icon: <Pencil className="h-3.5 w-3.5" />,
+            onClick: () => {
+              setEditCaption(post.caption)
+              setEditOpen(true)
+            },
           },
         ]
       : []),
@@ -80,10 +104,19 @@ export function PostCard({
 
   const handleShare = () => {
     navigator.clipboard?.writeText(`${window.location.origin}/?post=${post.id}`).catch(() => {})
+    onSharePost?.(post.id)
     showToast('Link copied to clipboard', {
       description: `Shared ${post.author.displayName}'s post`,
       variant: 'success',
     })
+  }
+
+  const handleToggleComments = () => {
+    const next = !showComments
+    setShowComments(next)
+    if (next && post.comments.length === 0) {
+      onLoadComments?.(post.id)
+    }
   }
 
   return (
@@ -155,24 +188,24 @@ export function PostCard({
       {/* Actions */}
       <PostActions
         likesCount={post.likesCount}
-        commentsCount={post.comments.length}
+        commentsCount={post.commentsCount}
         sharesCount={post.sharesCount}
         isLiked={post.isLiked}
         isBookmarked={post.isBookmarked}
         onToggleLike={() => onToggleLike(post.id)}
-        onToggleComments={() => setShowComments((prev) => !prev)}
+        onToggleComments={handleToggleComments}
         onShare={handleShare}
         onToggleBookmark={() => onToggleBookmark(post.id)}
       />
 
       {/* Comment preview when collapsed */}
-      {!showComments && post.comments.length > 0 && (
+      {!showComments && post.commentsCount > 0 && (
         <button
           type="button"
-          onClick={() => setShowComments(true)}
+          onClick={handleToggleComments}
           className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
         >
-          View {post.comments.length === 1 ? '1 comment' : `all ${post.comments.length} comments`}
+          View {post.commentsCount === 1 ? '1 comment' : `all ${post.commentsCount} comments`}
         </button>
       )}
 
@@ -182,6 +215,46 @@ export function PostCard({
           onAddComment={(content) => onAddComment(post.id, content)}
         />
       )}
+
+      <Modal isOpen={editOpen} onClose={() => setEditOpen(false)} title="Edit Post" size="md">
+        <div className="space-y-4">
+          <Textarea
+            label="Caption"
+            rows={4}
+            value={editCaption}
+            onChange={(e) => setEditCaption(e.target.value)}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setEditOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              isLoading={isSavingEdit}
+              onClick={async () => {
+                if (!onEditPost || !editCaption.trim()) return
+                setIsSavingEdit(true)
+                try {
+                  await onEditPost(post.id, editCaption.trim())
+                  setEditOpen(false)
+                } finally {
+                  setIsSavingEdit(false)
+                }
+              }}
+            >
+              Save
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <ReportDialog
+        isOpen={reportOpen}
+        onClose={() => setReportOpen(false)}
+        targetType="post"
+        targetId={post.id}
+        targetLabel={`@${post.author.username}'s post`}
+      />
     </Card>
   )
 }
