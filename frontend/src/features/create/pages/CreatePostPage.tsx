@@ -1,4 +1,4 @@
-import { Film, Globe, ImagePlus, Lock, MapPin, Sparkles, Users } from 'lucide-react'
+import { Clapperboard, FileText, Globe, Lock, MapPin, Sparkles, CircleDot, Users } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppLayout } from '../../../components/layout/AppLayout'
@@ -11,9 +11,14 @@ import { Input } from '../../../components/ui/Input'
 import { Select } from '../../../components/ui/Select'
 import { Textarea } from '../../../components/ui/Textarea'
 import { useAuth } from '../../../context/AuthContext'
+import { useUI } from '../../../context/UIContext'
 import type { PostVisibility } from '../../../types/post'
 import { extractHashtags } from '../../../utils/validators'
 import { useFeed } from '../../feed/hooks/useFeed'
+import { reelService } from '../../reels/services/reelService'
+import { storyService } from '../../stories/services/storyService'
+
+type CreateMode = 'post' | 'reel' | 'story'
 
 const PRESET_BACKDROPS = [
   'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1000&q=85',
@@ -24,11 +29,14 @@ const PRESET_BACKDROPS = [
 
 export function CreatePostPage() {
   const { user } = useAuth()
+  const { showToast } = useUI()
   const { createPost } = useFeed()
   const navigate = useNavigate()
 
+  const [createMode, setCreateMode] = useState<CreateMode>('post')
   const [mediaType, setMediaType] = useState<'image' | 'video'>('image')
   const [mediaUrl, setMediaUrl] = useState(PRESET_BACKDROPS[0])
+  const [title, setTitle] = useState('')
   const [caption, setCaption] = useState('')
   const [hashtagsInput, setHashtagsInput] = useState('#vibecircle #creative')
   const [location, setLocation] = useState('')
@@ -37,8 +45,74 @@ export function CreatePostPage() {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [error, setError] = useState('')
 
+  const handleModeChange = (mode: CreateMode) => {
+    setCreateMode(mode)
+    setError('')
+    setSelectedFiles([])
+    setUploadProgress(null)
+    if (mode === 'reel') {
+      setMediaType('video')
+      setMediaUrl('')
+    } else if (mode === 'story') {
+      setMediaType('image')
+      setMediaUrl('')
+      if (visibility === 'private') setVisibility('public')
+    } else {
+      setMediaType('image')
+      setMediaUrl(PRESET_BACKDROPS[0])
+    }
+  }
+
   const handlePublish = async (e: FormEvent) => {
     e.preventDefault()
+
+    if (createMode === 'reel') {
+      if (!selectedFiles[0]) {
+        setError('Please select a video file for your reel.')
+        return
+      }
+      setError('')
+      setUploadProgress(50)
+      try {
+        await reelService.uploadReel({
+          videoFile: selectedFiles[0],
+          title: title.trim() || undefined,
+          caption: caption.trim() || undefined,
+          visibility,
+        })
+        setUploadProgress(100)
+        showToast('Reel published!', { variant: 'success' })
+        navigate('/reels')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to publish reel.')
+        setUploadProgress(null)
+      }
+      return
+    }
+
+    if (createMode === 'story') {
+      if (!selectedFiles[0]) {
+        setError('Please select a photo or video file for your story.')
+        return
+      }
+      setError('')
+      setUploadProgress(50)
+      try {
+        await storyService.createStory({
+          file: selectedFiles[0],
+          caption: caption.trim() || undefined,
+          visibility: visibility === 'followers' ? 'followers' : 'public',
+        })
+        setUploadProgress(100)
+        showToast('Story published!', { variant: 'success' })
+        navigate('/')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to publish story.')
+        setUploadProgress(null)
+      }
+      return
+    }
+
     if (!caption.trim() && selectedFiles.length === 0) {
       setError('Please write a caption or select media before publishing.')
       return
@@ -69,47 +143,68 @@ export function CreatePostPage() {
     }
   }
 
+  const modeTitle =
+    createMode === 'post' ? 'Create Post' : createMode === 'reel' ? 'Create Reel' : 'Create Story'
+  const publishLabel =
+    createMode === 'post'
+      ? 'Publish Post'
+      : createMode === 'reel'
+        ? 'Publish Reel'
+        : 'Publish Story'
+
   return (
-    <AppLayout title="Create Post">
+    <AppLayout title={modeTitle}>
       <PageContainer maxWidth="wide">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Form */}
           <Card padding="lg">
             <form onSubmit={handlePublish} className="space-y-5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                  Compose New Post
-                </h2>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">{modeTitle}</h2>
                 <div className="flex items-center gap-1.5">
                   <Button
                     type="button"
                     size="sm"
-                    variant={mediaType === 'image' ? 'primary' : 'secondary'}
-                    leftIcon={<ImagePlus className="h-3.5 w-3.5" />}
-                    onClick={() => setMediaType('image')}
+                    variant={createMode === 'post' ? 'primary' : 'secondary'}
+                    leftIcon={<FileText className="h-3.5 w-3.5" />}
+                    onClick={() => handleModeChange('post')}
                   >
-                    Photo
+                    Post
                   </Button>
                   <Button
                     type="button"
                     size="sm"
-                    variant={mediaType === 'video' ? 'primary' : 'secondary'}
-                    leftIcon={<Film className="h-3.5 w-3.5" />}
-                    onClick={() => setMediaType('video')}
+                    variant={createMode === 'reel' ? 'primary' : 'secondary'}
+                    leftIcon={<Clapperboard className="h-3.5 w-3.5" />}
+                    onClick={() => handleModeChange('reel')}
                   >
-                    Video
+                    Reels
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={createMode === 'story' ? 'primary' : 'secondary'}
+                    leftIcon={<CircleDot className="h-3.5 w-3.5" />}
+                    onClick={() => handleModeChange('story')}
+                  >
+                    Story
                   </Button>
                 </div>
               </div>
 
               <div className="space-y-2">
                 <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                  Upload Images or Videos (multipart)
+                  {createMode === 'reel'
+                    ? 'Upload Reel Video'
+                    : createMode === 'story'
+                      ? 'Upload Story Photo or Video'
+                      : 'Upload Media (Photos or Videos)'}
                 </label>
                 <input
+                  key={createMode}
                   type="file"
-                  multiple
-                  accept="image/*,video/*"
+                  multiple={createMode === 'post'}
+                  accept={createMode === 'reel' ? 'video/*' : 'image/*,video/*'}
                   onChange={(e) => {
                     const files = Array.from(e.target.files ?? [])
                     setSelectedFiles(files)
@@ -127,46 +222,70 @@ export function CreatePostPage() {
                 )}
               </div>
 
+              {createMode === 'reel' && (
+                <Input
+                  label="Reel Title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Give your reel a title..."
+                />
+              )}
+
               <Textarea
                 label="Caption"
                 rows={4}
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
                 error={error}
-                placeholder="Tell the story behind this shot..."
+                placeholder={
+                  createMode === 'reel'
+                    ? 'Describe your reel and add #hashtags...'
+                    : createMode === 'story'
+                      ? 'Add a caption to your story...'
+                      : 'Tell the story behind this post...'
+                }
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input
-                  label="Hashtags"
-                  value={hashtagsInput}
-                  onChange={(e) => setHashtagsInput(e.target.value)}
-                  placeholder="#design #minimal"
-                />
-                <Input
-                  label="Location"
-                  leftIcon={<MapPin className="h-4 w-4" />}
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="San Francisco, CA"
-                />
-              </div>
+              {createMode === 'post' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    label="Hashtags"
+                    value={hashtagsInput}
+                    onChange={(e) => setHashtagsInput(e.target.value)}
+                    placeholder="#design #minimal"
+                  />
+                  <Input
+                    label="Location"
+                    leftIcon={<MapPin className="h-4 w-4" />}
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="San Francisco, CA"
+                  />
+                </div>
+              )}
 
               <Select
                 label="Visibility"
                 value={visibility}
                 onChange={setVisibility}
-                options={[
-                  { label: 'Public — Everyone on VIBE-CIRCLE', value: 'public' },
-                  { label: 'Followers only', value: 'followers' },
-                  { label: 'Private draft', value: 'private' },
-                ]}
+                options={
+                  createMode === 'story'
+                    ? [
+                        { label: 'Public — Everyone on VIBE-CIRCLE', value: 'public' },
+                        { label: 'Followers only', value: 'followers' },
+                      ]
+                    : [
+                        { label: 'Public — Everyone on VIBE-CIRCLE', value: 'public' },
+                        { label: 'Followers only', value: 'followers' },
+                        { label: 'Private draft', value: 'private' },
+                      ]
+                }
               />
 
               {uploadProgress !== null && (
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs text-[var(--text-secondary)]">
-                    <span>Simulating media processing...</span>
+                    <span>Uploading &amp; publishing...</span>
                     <span>{uploadProgress}%</span>
                   </div>
                   <div className="h-2 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
@@ -188,7 +307,7 @@ export function CreatePostPage() {
                   isLoading={uploadProgress !== null}
                   leftIcon={<Sparkles className="h-4 w-4" />}
                 >
-                  Publish Post
+                  {publishLabel}
                 </Button>
               </div>
             </form>
@@ -197,7 +316,7 @@ export function CreatePostPage() {
           {/* Live Preview */}
           <div className="space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Live Feed Preview
+              Live {createMode === 'post' ? 'Feed' : createMode === 'reel' ? 'Reel' : 'Story'} Preview
             </h3>
             <Card padding="md" className="space-y-3.5">
               <div className="flex items-center justify-between">
@@ -205,10 +324,10 @@ export function CreatePostPage() {
                   <Avatar src={user?.avatar} name={user?.displayName ?? 'You'} size="md" />
                   <div>
                     <p className="text-sm font-semibold text-[var(--text-primary)]">
-                      {user?.displayName ?? 'Alex Rivera'}
+                      {user?.displayName ?? 'Creator'}
                     </p>
                     <p className="text-xs text-[var(--text-muted)]">
-                      @{user?.username ?? 'alex.rivera'} · Just now
+                      @{user?.username ?? 'creator'} · Just now
                     </p>
                   </div>
                 </div>
@@ -224,22 +343,33 @@ export function CreatePostPage() {
                 </Badge>
               </div>
 
+              {createMode === 'reel' && title.trim() && (
+                <p className="text-sm font-semibold text-[var(--text-primary)]">{title.trim()}</p>
+              )}
+
               <p className="text-sm text-[var(--text-primary)] leading-relaxed">
                 {caption.trim() || 'Your caption preview will appear here as you type...'}
               </p>
 
               {mediaUrl && (
-                <div className="relative overflow-hidden rounded-xl border border-[var(--border-default)]">
-                  <img
-                    src={mediaUrl}
-                    alt="Preview"
-                    className="w-full max-h-72 object-cover"
-                  />
-                  {mediaType === 'video' && (
-                    <span className="absolute top-2.5 right-2.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white">
-                      Video Post
-                    </span>
+                <div className="relative overflow-hidden rounded-xl border border-[var(--border-default)] bg-black">
+                  {mediaType === 'video' ? (
+                    <video
+                      src={mediaUrl}
+                      controls
+                      muted
+                      className="w-full max-h-72 object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={mediaUrl}
+                      alt="Preview"
+                      className="w-full max-h-72 object-cover"
+                    />
                   )}
+                  <span className="absolute top-2.5 right-2.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white capitalize">
+                    {createMode}
+                  </span>
                 </div>
               )}
             </Card>
