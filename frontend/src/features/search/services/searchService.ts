@@ -22,9 +22,15 @@ export interface BackendSearchUser {
 
 export interface SearchHashtagItem {
   tag: string
+  name?: string
   posts_count: number
   reels_count?: number
   total_count?: number
+}
+
+function normalizeHashtag(h: SearchHashtagItem): SearchHashtagItem {
+  const tag = h.tag || h.name || ''
+  return { ...h, tag }
 }
 
 export interface RecentSearchItem {
@@ -94,7 +100,7 @@ export const searchService = {
       posts: (data.results?.posts ?? []).map(mapBackendPost),
       reels: (data.results?.reels ?? []).map(mapBackendReel),
       communities: data.results?.communities ?? [],
-      hashtags: data.results?.hashtags ?? [],
+      hashtags: (data.results?.hashtags ?? []).map(normalizeHashtag),
     }
   },
 
@@ -149,7 +155,7 @@ export const searchService = {
       suggestedUsers: (data.suggested_users ?? []).map(mapSearchUser),
       popularPosts: (data.popular_posts ?? []).map(mapBackendPost),
       popularReels: (data.popular_reels ?? []).map(mapBackendReel),
-      trendingHashtags: data.trending_hashtags ?? [],
+      trendingHashtags: (data.trending_hashtags ?? []).map(normalizeHashtag),
       recommendedCommunities: data.recommended_communities ?? [],
     }
   },

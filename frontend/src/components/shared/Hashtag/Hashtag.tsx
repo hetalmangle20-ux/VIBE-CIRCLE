@@ -6,7 +6,8 @@ export interface HashtagProps {
 }
 
 export function Hashtag({ tag, className = '' }: HashtagProps) {
-  const cleanTag = tag.replace(/^#/, '')
+  const cleanTag = (tag ?? '').replace(/^#/, '')
+  if (!cleanTag) return null
   return (
     <Link
       to={`/search?q=%23${encodeURIComponent(cleanTag)}`}
