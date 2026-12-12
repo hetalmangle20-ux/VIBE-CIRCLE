@@ -1,6 +1,6 @@
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { useAuth } from '../../../context/AuthContext'
@@ -12,6 +12,8 @@ export function LoginPage() {
   const { login } = useAuth()
   const { showToast } = useUI()
   const navigate = useNavigate()
+  const location = useLocation()
+  const redirectTo = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/'
 
   const [email, setEmail] = useState('alex.rivera@vibecircle.app')
   const [password, setPassword] = useState('vibecircle123')
@@ -34,7 +36,7 @@ export function LoginPage() {
     try {
       await login(email, password)
       showToast('Welcome back to VIBE-CIRCLE!', { variant: 'success' })
-      navigate('/')
+      navigate(redirectTo, { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in. Please try again.')
     } finally {

@@ -66,6 +66,29 @@
   animation: heartPop 280ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+@keyframes doubleTapHeart {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.animate-double-tap-heart {
+  animation: doubleTapHeart 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @keyframes reelInFromBottom {
   from {
     opacity: 0.65;

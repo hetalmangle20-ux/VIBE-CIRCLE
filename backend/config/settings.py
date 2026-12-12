@@ -164,6 +164,8 @@ AUTH_USER_MODEL = 'accounts.User'
 
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@vibecircle.app')
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
+OTP_EXPIRY_MINUTES = int(os.getenv('OTP_EXPIRY_MINUTES', '10'))
+OTP_MAX_ATTEMPTS = int(os.getenv('OTP_MAX_ATTEMPTS', '5'))
 
 _default_email_backend = (
     'django.core.mail.backends.console.EmailBackend'
@@ -173,16 +175,14 @@ _default_email_backend = (
 _email_backend = os.getenv('EMAIL_BACKEND', _default_email_backend)
 _mailer_config: dict = {'BACKEND': _email_backend}
 if _email_backend == 'django.core.mail.backends.smtp.EmailBackend':
-    _mailer_config.update(
-        {
-            'HOST': os.getenv('EMAIL_HOST', 'localhost'),
-            'PORT': int(os.getenv('EMAIL_PORT', '587')),
-            'USER': os.getenv('EMAIL_HOST_USER', ''),
-            'PASSWORD': os.getenv('EMAIL_HOST_PASSWORD', ''),
-            'USE_TLS': os.getenv('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes'),
-            'TIMEOUT': int(os.getenv('EMAIL_TIMEOUT', '10')),
-        }
-    )
+    _mailer_config['OPTIONS'] = {
+        'host': os.getenv('EMAIL_HOST', 'localhost').strip(),
+        'port': int(os.getenv('EMAIL_PORT', '587')),
+        'username': os.getenv('EMAIL_HOST_USER', '').strip(),
+        'password': os.getenv('EMAIL_HOST_PASSWORD', '').strip(),
+        'use_tls': os.getenv('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes'),
+        'timeout': int(os.getenv('EMAIL_TIMEOUT', '10')),
+    }
 
 MAILERS = {'default': _mailer_config}
 
@@ -254,6 +254,8 @@ REST_FRAMEWORK = {
         'auth_login': os.getenv('THROTTLE_AUTH_LOGIN', '20/minute'),
         'auth_register': os.getenv('THROTTLE_AUTH_REGISTER', '10/minute'),
         'auth_password_reset': os.getenv('THROTTLE_AUTH_RESET', '10/minute'),
+        'auth_otp_request': os.getenv('THROTTLE_AUTH_OTP_REQUEST', '5/minute'),
+        'auth_otp_verify': os.getenv('THROTTLE_AUTH_OTP_VERIFY', '10/minute'),
         'moderation_report': os.getenv('THROTTLE_MODERATION_REPORT', '20/hour'),
     },
 }

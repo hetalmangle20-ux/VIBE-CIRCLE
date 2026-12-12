@@ -159,3 +159,21 @@ class ReactivateAccountSerializer(serializers.Serializer):
 
     email = serializers.EmailField(max_length=255)
     password = serializers.CharField(write_only=True, style={'input_type': 'password'})
+
+
+class EmailOTPRequestSerializer(serializers.Serializer):
+    """Validates email payload for requesting a 6-digit email OTP."""
+
+    email = serializers.EmailField(max_length=255)
+
+
+class EmailOTPVerifySerializer(serializers.Serializer):
+    """Validates email and 6-digit OTP code submission."""
+
+    email = serializers.EmailField(max_length=255)
+    otp = serializers.RegexField(
+        regex=r'^\d{6}$',
+        max_length=6,
+        min_length=6,
+        error_messages={'invalid': 'OTP must be a 6-digit numeric code.'},
+    )

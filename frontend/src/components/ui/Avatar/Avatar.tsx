@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { FALLBACK_AVATAR } from '../../../utils/constants'
+import { useEffect, useState } from 'react'
 import type { AvatarProps, AvatarSize } from './Avatar.types'
 
 const SIZE_MAP: Record<AvatarSize, string> = {
@@ -31,6 +30,11 @@ export function Avatar({
   className = '',
 }: AvatarProps) {
   const [imgError, setImgError] = useState(false)
+
+  useEffect(() => {
+    setImgError(false)
+  }, [src])
+
   const initials = name
     .split(' ')
     .map((part) => part[0])
@@ -38,7 +42,7 @@ export function Avatar({
     .slice(0, 2)
     .toUpperCase()
 
-  const imageSrc = !imgError && src ? src : FALLBACK_AVATAR
+  const imageSrc = !imgError && src ? src : ''
 
   const avatarContent = (
     <div

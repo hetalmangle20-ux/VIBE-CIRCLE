@@ -1,7 +1,6 @@
 import { apiClient, type PaginatedData } from '../../../services/api/apiClient'
 import type { Post } from '../../../types/post'
 import type { User } from '../../../types/user'
-import { FALLBACK_AVATAR } from '../../../utils/constants'
 import { mapBackendPost, type BackendPost } from '../../feed/services/feedService'
 import { mapBackendReel, type BackendReel } from '../../reels/services/reelService'
 import type { Community } from '../../communities/services/communityService'
@@ -23,9 +22,15 @@ export interface BackendSearchUser {
 
 export interface SearchHashtagItem {
   tag: string
+  name?: string
   posts_count: number
   reels_count?: number
   total_count?: number
+}
+
+function normalizeHashtag(h: SearchHashtagItem): SearchHashtagItem {
+  const tag = h.tag || h.name || ''
+  return { ...h, tag }
 }
 
 export interface RecentSearchItem {
@@ -64,7 +69,7 @@ export function mapSearchUser(u: BackendSearchUser): User {
     id: u.id,
     username: u.username,
     displayName: u.display_name || u.username,
-    avatar: u.avatar_url || FALLBACK_AVATAR,
+    avatar: u.avatar_url || '',
     bio: u.bio ?? '',
     verified: Boolean(u.is_verified),
     followersCount: u.followers_count ?? 0,
@@ -95,7 +100,7 @@ export const searchService = {
       posts: (data.results?.posts ?? []).map(mapBackendPost),
       reels: (data.results?.reels ?? []).map(mapBackendReel),
       communities: data.results?.communities ?? [],
-      hashtags: data.results?.hashtags ?? [],
+      hashtags: (data.results?.hashtags ?? []).map(normalizeHashtag),
     }
   },
 
@@ -150,7 +155,7 @@ export const searchService = {
       suggestedUsers: (data.suggested_users ?? []).map(mapSearchUser),
       popularPosts: (data.popular_posts ?? []).map(mapBackendPost),
       popularReels: (data.popular_reels ?? []).map(mapBackendReel),
-      trendingHashtags: data.trending_hashtags ?? [],
+      trendingHashtags: (data.trending_hashtags ?? []).map(normalizeHashtag),
       recommendedCommunities: data.recommended_communities ?? [],
     }
   },

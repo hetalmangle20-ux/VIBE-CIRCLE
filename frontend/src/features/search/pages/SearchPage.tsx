@@ -199,16 +199,20 @@ export function SearchPage() {
                 <p className="text-xs text-[var(--text-muted)]">No trending hashtags yet.</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  {trendingHashtags.map((item) => (
-                    <button
-                      key={item.tag}
-                      type="button"
-                      onClick={() => handleQueryChange(`#${item.tag}`)}
-                      className="cursor-pointer"
-                    >
-                      <Hashtag tag={item.tag} />
-                    </button>
-                  ))}
+                  {trendingHashtags.map((item) => {
+                    const tagName = item.tag || item.name || ''
+                    if (!tagName) return null
+                    return (
+                      <button
+                        key={tagName}
+                        type="button"
+                        onClick={() => handleQueryChange(`#${tagName}`)}
+                        className="cursor-pointer"
+                      >
+                        <Hashtag tag={tagName} />
+                      </button>
+                    )
+                  })}
                 </div>
               )}
             </Card>
@@ -279,22 +283,26 @@ export function SearchPage() {
                       Hashtags ({hashtags.length})
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {hashtags.map((h) => (
-                        <button
-                          key={h.tag}
-                          type="button"
-                          onClick={() => handleQueryChange(`#${h.tag}`)}
-                          className="flex items-center justify-between rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-3 text-left hover:border-[var(--accent-violet)] transition-colors cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                            <Hash className="h-4 w-4 text-[var(--accent-secondary)]" />
-                            {h.tag}
-                          </span>
-                          <span className="text-xs text-[var(--text-muted)]">
-                            {formatCompactNumber(h.total_count ?? h.posts_count)} posts
-                          </span>
-                        </button>
-                      ))}
+                      {hashtags.map((h) => {
+                        const tagName = h.tag || h.name || ''
+                        if (!tagName) return null
+                        return (
+                          <button
+                            key={tagName}
+                            type="button"
+                            onClick={() => handleQueryChange(`#${tagName}`)}
+                            className="flex items-center justify-between rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-3 text-left hover:border-[var(--accent-violet)] transition-colors cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                              <Hash className="h-4 w-4 text-[var(--accent-secondary)]" />
+                              {tagName}
+                            </span>
+                            <span className="text-xs text-[var(--text-muted)]">
+                              {formatCompactNumber(h.total_count ?? h.posts_count)} posts
+                            </span>
+                          </button>
+                        )
+                      })}
                     </div>
                   </section>
                 )}

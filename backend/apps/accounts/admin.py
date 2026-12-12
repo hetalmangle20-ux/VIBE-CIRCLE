@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from apps.accounts.models import EmailVerificationToken, PasswordResetToken, User
+from apps.accounts.models import EmailOTP, EmailVerificationToken, PasswordResetToken, User
 
 
 @admin.register(User)
@@ -43,3 +43,11 @@ class PasswordResetTokenAdmin(admin.ModelAdmin):
     list_filter = ('is_used',)
     search_fields = ('user__email', 'user__username')
     readonly_fields = ('token_hash',)
+
+
+@admin.register(EmailOTP)
+class EmailOTPAdmin(admin.ModelAdmin):
+    list_display = ('user', 'purpose', 'attempts', 'max_attempts', 'is_used', 'expires_at', 'created_at')
+    list_filter = ('purpose', 'is_used')
+    search_fields = ('user__email', 'user__username')
+    readonly_fields = ('otp_hash',)

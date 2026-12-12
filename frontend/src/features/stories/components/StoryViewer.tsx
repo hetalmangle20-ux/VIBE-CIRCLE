@@ -35,19 +35,28 @@ export function StoryViewer({
   const [replyText, setReplyText] = useState('')
   const [reportOpen, setReportOpen] = useState(false)
   const touchStartXRef = useRef<number | null>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const activeBarRef = useRef<HTMLDivElement | null>(null)
+  const goNextRef = useRef<() => void>(() => {})
+  const viewedSlideIdsRef = useRef<Set<string>>(new Set())
+  const onMarkSeenRef = useRef(onMarkSeen)
+  onMarkSeenRef.current = onMarkSeen
 
   const currentGroup = stories[groupIndex]
   const currentSlide = currentGroup?.slides[slideIndex]
+  const currentGroupId = currentGroup?.id
+  const currentSlideId = currentSlide?.id
   const isOwnStory = Boolean(user && currentGroup && user.id === currentGroup.user.id)
 
   useEffect(() => {
-    if (currentGroup) {
-      onMarkSeen(currentGroup.id)
+    if (currentGroupId) {
+      onMarkSeenRef.current(currentGroupId)
     }
-    if (currentSlide && isAuthenticated) {
-      void storyService.markStoryViewed(currentSlide.id).catch(() => {})
+    if (currentSlideId && isAuthenticated && !viewedSlideIdsRef.current.has(currentSlideId)) {
+      viewedSlideIdsRef.current.add(currentSlideId)
+      void storyService.markStoryViewed(currentSlideId).catch(() => {})
     }
-  }, [currentGroup, currentSlide, onMarkSeen, isAuthenticated])
+  }, [currentGroupId, currentSlideId, isAuthenticated])
 
   const transitionTo = (nextGroupIdx: number, nextSlideIdx: number, dir: 'next' | 'prev') => {
     if (currentGroup && currentSlide) {
@@ -110,6 +119,45 @@ export function StoryViewer({
     }
   }
 
+  goNextRef.current = goNext
+
+  useEffect(() => {
+    if (activeBarRef.current) {
+      activeBarRef.current.style.width = '0%'
+    }
+    if (!currentSlide || reportOpen) return
+
+    let rafId = 0
+    if (currentSlide.mediaType === 'video') {
+      const tickVideo = () => {
+        const video = videoRef.current
+        if (video && video.duration > 0 && activeBarRef.current) {
+          const pct = Math.min(100, (video.currentTime / video.duration) * 100)
+          activeBarRef.current.style.width = `${pct}%`
+        }
+        rafId = window.requestAnimationFrame(tickVideo)
+      }
+      rafId = window.requestAnimationFrame(tickVideo)
+    } else {
+      const durationMs = 5000
+      const startedAt = performance.now()
+      const tickImage = (now: number) => {
+        const pct = Math.min(100, ((now - startedAt) / durationMs) * 100)
+        if (activeBarRef.current) {
+          activeBarRef.current.style.width = `${pct}%`
+        }
+        if (pct >= 100) {
+          goNextRef.current()
+          return
+        }
+        rafId = window.requestAnimationFrame(tickImage)
+      }
+      rafId = window.requestAnimationFrame(tickImage)
+    }
+
+    return () => window.cancelAnimationFrame(rafId)
+  }, [currentGroupId, currentSlideId, currentSlide, reportOpen])
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (reportOpen) return
@@ -147,7 +195,7 @@ export function StoryViewer({
   }
 
   const enterAnimationClass =
-    direction === 'next' ? 'animate-story-slide-next' : 'animate-story-slide-prev'
+    direction === 'next' ? 'animate-story-in-next' : 'animate-story-in-prev'
 
   return (
     <div
@@ -172,11 +220,13 @@ export function StoryViewer({
 
         {currentSlide.mediaType === 'video' ? (
           <video
+            ref={videoRef}
             key={`in-${currentGroup.id}-${currentSlide.id}`}
             src={currentSlide.mediaUrl}
             autoPlay
             playsInline
             muted
+            onEnded={goNext}
             className={`absolute inset-0 h-full w-full object-cover ${enterAnimationClass}`}
           />
         ) : (
@@ -195,9 +245,9 @@ export function StoryViewer({
           {currentGroup.slides.map((slide, idx) => (
             <div key={slide.id} className="h-1 flex-1 rounded-full bg-white/25 overflow-hidden">
               <div
-                className={`h-full rounded-full bg-white transition-all ${
-                  idx < slideIndex ? 'w-full' : idx === slideIndex ? 'w-full' : 'w-0'
-                }`}
+                ref={idx === slideIndex ? activeBarRef : undefined}
+                style={{ width: idx < slideIndex ? '100%' : '0%' }}
+                className="h-full rounded-full bg-white will-change-[width]"
               />
             </div>
           ))}

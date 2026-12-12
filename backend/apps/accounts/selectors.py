@@ -1,7 +1,7 @@
 import hashlib
 from django.utils import timezone
 
-from apps.accounts.models import EmailVerificationToken, PasswordResetToken, User
+from apps.accounts.models import EmailOTP, EmailVerificationToken, PasswordResetToken, User
 
 
 def hash_token(raw_token: str) -> str:
@@ -35,5 +35,20 @@ def get_valid_password_reset_token(raw_token: str) -> PasswordResetToken | None:
     return (
         PasswordResetToken.objects.select_related('user')
         .filter(token_hash=token_hash, is_used=False, expires_at__gt=timezone.now())
+        .first()
+    )
+
+
+def get_latest_active_email_otp(user: User, purpose: str) -> EmailOTP | None:
+    """Return the latest unused, unexpired EmailOTP for the given user and purpose."""
+    return (
+        EmailOTP.objects.select_related('user')
+        .filter(
+            user=user,
+            purpose=purpose,
+            is_used=False,
+            expires_at__gt=timezone.now(),
+        )
+        .order_by('-created_at')
         .first()
     )
