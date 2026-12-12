@@ -63,32 +63,63 @@ export function StoriesBar() {
     }
   }
 
+  const ownStoryIndex = user ? stories.findIndex((s) => s.user.id === user.id) : -1
+  const ownStory = ownStoryIndex >= 0 ? stories[ownStoryIndex] : null
+  const otherStories = stories
+    .map((story, idx) => ({ story, idx }))
+    .filter(({ story }) => !user || story.user.id !== user.id)
+
   return (
     <>
       <div className="py-2">
         <div className="flex items-center gap-4 sm:gap-5 overflow-x-auto vc-scrollbar-hide py-1 px-1">
-          <button
-            type="button"
-            onClick={() => setIsCreateOpen(true)}
-            className="flex flex-col items-center gap-2 shrink-0 w-20 cursor-pointer group"
-          >
-            <div className="relative p-[3px] rounded-full border border-[var(--border-default)]">
-              <Avatar
-                src={user?.avatar}
-                name={user?.displayName ?? 'You'}
-                size="xl"
-                className="[&>div]:!h-[70px] [&>div]:!w-[70px]"
-              />
-              <span className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full vc-gradient-bg text-white ring-2 ring-[var(--bg-primary)]">
+          <div className="flex flex-col items-center gap-2 shrink-0 w-20 group">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  if (ownStory) {
+                    setActiveIndex(ownStoryIndex)
+                  } else {
+                    setIsCreateOpen(true)
+                  }
+                }}
+                aria-label={ownStory ? 'View your story' : 'Add to your story'}
+                className={`block p-[3px] rounded-full transition-transform duration-150 group-hover:scale-105 cursor-pointer ${
+                  ownStory
+                    ? ownStory.seen
+                      ? 'bg-[var(--border-default)]'
+                      : 'bg-gradient-to-tr from-[#F59E0B] via-[#EC4899] to-[#7C3AED]'
+                    : 'border border-[var(--border-default)]'
+                }`}
+              >
+                <div className="rounded-full bg-[var(--bg-primary)] p-[2px]">
+                  <Avatar
+                    src={user?.avatar}
+                    name={user?.displayName ?? 'You'}
+                    size="xl"
+                    className="[&>div]:!h-[66px] [&>div]:!w-[66px]"
+                  />
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setIsCreateOpen(true)
+                }}
+                aria-label="Create story"
+                className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full vc-gradient-bg text-white ring-2 ring-[var(--bg-primary)] cursor-pointer hover:scale-110 transition-transform"
+              >
                 <Plus className="h-3.5 w-3.5" />
-              </span>
+              </button>
             </div>
             <span className="text-xs font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] truncate w-full text-center">
               Your story
             </span>
-          </button>
+          </div>
 
-          {stories.map((story, idx) => (
+          {otherStories.map(({ story, idx }) => (
             <button
               key={story.id}
               type="button"
