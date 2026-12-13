@@ -1,20 +1,22 @@
-import { Compass, Film, Home, PlusSquare, Search, User } from 'lucide-react'
+import { Film, Home, Search, Send } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
+import { useAuth } from '../../../context/AuthContext'
+import { Avatar } from '../../ui/Avatar'
 
 const MOBILE_TABS = [
   { to: '/', label: 'Home', icon: Home, end: true },
-  { to: '/explore', label: 'Explore', icon: Compass },
-  { to: '/create', label: 'Create', icon: PlusSquare },
   { to: '/reels', label: 'Reels', icon: Film },
+  { to: '/messages', label: 'Messages', icon: Send },
   { to: '/search', label: 'Search', icon: Search },
-  { to: '/profile', label: 'Profile', icon: User },
 ]
 
 export function MobileNavigation() {
+  const { user } = useAuth()
+
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="fixed bottom-0 inset-x-0 z-30 lg:hidden h-16 border-t border-[var(--border-default)] vc-glass px-2 flex items-center justify-around"
+      className="fixed bottom-3 inset-x-4 z-40 lg:hidden h-14 rounded-full border border-[var(--border-default)] vc-glass shadow-[var(--shadow-dropdown)] px-3 flex items-center justify-around"
     >
       {MOBILE_TABS.map((item) => {
         const Icon = item.icon
@@ -23,18 +25,33 @@ export function MobileNavigation() {
             key={item.to}
             to={item.to}
             end={item.end}
+            aria-label={item.label}
             className={({ isActive }) =>
               [
-                'flex flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1.5 text-[10px] font-medium transition-colors',
-                isActive ? 'text-[var(--accent-secondary)]' : 'text-[var(--text-muted)]',
+                'flex items-center justify-center h-10 w-12 rounded-full transition-colors',
+                isActive
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
               ].join(' ')
             }
           >
             <Icon className="h-5 w-5" />
-            <span>{item.label}</span>
           </NavLink>
         )
       })}
+
+      <NavLink
+        to="/profile"
+        aria-label="Profile"
+        className={({ isActive }) =>
+          [
+            'flex items-center justify-center h-10 w-12 rounded-full transition-colors',
+            isActive ? 'bg-[var(--bg-elevated)]' : '',
+          ].join(' ')
+        }
+      >
+        <Avatar src={user?.avatar} name={user?.displayName ?? 'Profile'} size="xs" />
+      </NavLink>
     </nav>
   )
 }

@@ -32,6 +32,7 @@ export function PostCard({
   const { user, toggleFollow, isFollowing } = useAuth()
   const { showToast } = useUI()
   const [showComments, setShowComments] = useState(false)
+  const [captionExpanded, setCaptionExpanded] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [editCaption, setEditCaption] = useState(post.caption)
@@ -119,10 +120,15 @@ export function PostCard({
     }
   }
 
+  const hasLongCaption = post.caption.length > 90 || post.caption.includes('\n')
+
   return (
-    <Card padding="md" className="space-y-3.5 animate-slide-up">
+    <Card
+      padding="none"
+      className="space-y-3 py-3 sm:p-4 rounded-none sm:rounded-2xl border-x-0 sm:border-x animate-slide-up"
+    >
       {/* Header */}
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 px-4 sm:px-0">
         <div className="flex items-center gap-3 min-w-0">
           <Link to={`/profile/${post.author.username}`} className="shrink-0">
             <Avatar
@@ -138,14 +144,9 @@ export function PostCard({
                 to={`/profile/${post.author.username}`}
                 className="text-sm font-semibold text-[var(--text-primary)] hover:underline truncate"
               >
-                {post.author.displayName}
+                {post.author.username}
               </Link>
               {post.author.verified && <VerifiedBadge />}
-              <span className="text-xs text-[var(--text-muted)]">@{post.author.username}</span>
-              <span className="text-xs text-[var(--text-muted)]">·</span>
-              <span className="text-xs text-[var(--text-muted)]">
-                {formatRelativeTime(post.createdAt)}
-              </span>
             </div>
             {post.location && (
               <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
@@ -168,28 +169,7 @@ export function PostCard({
         />
       </div>
 
-      {/* Caption & Hashtags */}
-      <div
-        className="space-y-2 select-none"
-        onDoubleClick={() => {
-          if (!post.isLiked) {
-            onToggleLike(post.id)
-          }
-        }}
-      >
-        <p className="text-sm text-[var(--text-primary)] leading-relaxed whitespace-pre-line">
-          {post.caption}
-        </p>
-        {post.hashtags.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {post.hashtags.map((tag) => (
-              <Hashtag key={tag} tag={tag} />
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Media */}
+      {/* Media (shown directly under header like Instagram) */}
       <PostMedia
         media={post.media}
         caption={post.caption}
@@ -200,36 +180,85 @@ export function PostCard({
         }}
       />
 
-      {/* Actions */}
-      <PostActions
-        likesCount={post.likesCount}
-        commentsCount={post.commentsCount}
-        sharesCount={post.sharesCount}
-        isLiked={post.isLiked}
-        isBookmarked={post.isBookmarked}
-        onToggleLike={() => onToggleLike(post.id)}
-        onToggleComments={handleToggleComments}
-        onShare={handleShare}
-        onToggleBookmark={() => onToggleBookmark(post.id)}
-      />
-
-      {/* Comment preview when collapsed */}
-      {!showComments && post.commentsCount > 0 && (
-        <button
-          type="button"
-          onClick={handleToggleComments}
-          className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-        >
-          View {post.commentsCount === 1 ? '1 comment' : `all ${post.commentsCount} comments`}
-        </button>
-      )}
-
-      {showComments && (
-        <CommentSection
-          comments={post.comments}
-          onAddComment={(content) => onAddComment(post.id, content)}
+      {/* Actions, Caption, and Date */}
+      <div className="space-y-2 px-4 sm:px-0">
+        <PostActions
+          likesCount={post.likesCount}
+          commentsCount={post.commentsCount}
+          sharesCount={post.sharesCount}
+          isLiked={post.isLiked}
+          isBookmarked={post.isBookmarked}
+          onToggleLike={() => onToggleLike(post.id)}
+          onToggleComments={handleToggleComments}
+          onShare={handleShare}
+          onToggleBookmark={() => onToggleBookmark(post.id)}
         />
-      )}
+
+        {/* Caption & Hashtags at bottom */}
+        {(post.caption || post.hashtags.length > 0) && (
+          <div
+            className="space-y-1.5 select-none"
+            onDoubleClick={() => {
+              if (!post.isLiked) {
+                onToggleLike(post.id)
+              }
+            }}
+          >
+            {post.caption && (
+              <div className="text-sm text-[var(--text-primary)] leading-relaxed">
+                <p className={captionExpanded ? 'whitespace-pre-line' : 'line-clamp-2'}>
+                  <Link
+                    to={`/profile/${post.author.username}`}
+                    className="font-semibold mr-1.5 hover:underline"
+                  >
+                    {post.author.username}
+                  </Link>
+                  <span>{post.caption}</span>
+                </p>
+                {hasLongCaption && !captionExpanded && (
+                  <button
+                    type="button"
+                    onClick={() => setCaptionExpanded(true)}
+                    className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    ... more
+                  </button>
+                )}
+              </div>
+            )}
+            {post.hashtags.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {post.hashtags.map((tag) => (
+                  <Hashtag key={tag} tag={tag} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Comment preview when collapsed */}
+        {!showComments && post.commentsCount > 0 && (
+          <button
+            type="button"
+            onClick={handleToggleComments}
+            className="block text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            View {post.commentsCount === 1 ? '1 comment' : `all ${post.commentsCount} comments`}
+          </button>
+        )}
+
+        {/* Published date at the very bottom */}
+        <p className="text-[11px] text-[var(--text-muted)]">
+          {formatRelativeTime(post.createdAt)}
+        </p>
+
+        {showComments && (
+          <CommentSection
+            comments={post.comments}
+            onAddComment={(content) => onAddComment(post.id, content)}
+          />
+        )}
+      </div>
 
       <Modal isOpen={editOpen} onClose={() => setEditOpen(false)} title="Edit Post" size="md">
         <div className="space-y-4">

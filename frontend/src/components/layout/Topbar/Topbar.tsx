@@ -65,7 +65,16 @@ export function Topbar({ title, mobileOnly = false }: TopbarProps) {
             className="h-7 w-7 rounded-lg object-cover"
           />
         </Link>
-        <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] truncate">{title}</h1>
+        <h1
+          className={[
+            'text-base sm:text-lg font-bold truncate',
+            title === 'VIBE-CIRCLE'
+              ? 'vc-gradient-text tracking-wide'
+              : 'text-[var(--text-primary)]',
+          ].join(' ')}
+        >
+          {title}
+        </h1>
       </div>
 
       {/* Right actions */}

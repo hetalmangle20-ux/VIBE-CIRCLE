@@ -48,7 +48,7 @@ export function PostMedia({ media, caption, onDoubleLike }: PostMediaProps) {
 
   return (
     <>
-      <div className="relative overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] select-none">
+      <div className="relative overflow-hidden rounded-none sm:rounded-xl border-y sm:border border-[var(--border-default)] bg-[var(--bg-elevated)] select-none">
         <button
           type="button"
           onClick={handleTap}

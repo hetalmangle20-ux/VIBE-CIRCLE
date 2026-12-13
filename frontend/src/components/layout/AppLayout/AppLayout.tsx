@@ -10,6 +10,7 @@ export interface AppLayoutProps {
   title: string
   showRightSidebar?: boolean
   hideDesktopHeader?: boolean
+  hideMobileHeader?: boolean
   children: ReactNode
 }
 
@@ -17,6 +18,7 @@ export function AppLayout({
   title,
   showRightSidebar = false,
   hideDesktopHeader = false,
+  hideMobileHeader = false,
   children,
 }: AppLayoutProps) {
   const { isMobileDrawerOpen, setMobileDrawerOpen } = useUI()
@@ -41,8 +43,10 @@ export function AppLayout({
 
       {/* Center Content Area - independent scroll, hidden scrollbar */}
       <div className="flex-1 min-w-0 flex flex-col lg:h-dvh lg:overflow-y-auto vc-scrollbar-hide">
-        <Topbar title={title} mobileOnly={hideDesktopHeader} />
-        <main className="flex-1 min-w-0">{children}</main>
+        {!hideMobileHeader && <Topbar title={title} mobileOnly={hideDesktopHeader} />}
+        <main className={hideMobileHeader ? 'flex-1 min-w-0' : 'flex-1 min-w-0 pb-20 lg:pb-0'}>
+          {children}
+        </main>
       </div>
 
       {/* Desktop Right Sidebar - independent scroll, hidden scrollbar */}

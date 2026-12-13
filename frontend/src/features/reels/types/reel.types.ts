@@ -17,4 +17,5 @@ export interface Reel {
   hashtags?: string[]
   isLiked: boolean
   isBookmarked: boolean
+  createdAt?: string
 }

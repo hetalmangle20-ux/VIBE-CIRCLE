@@ -10,6 +10,7 @@ import {
   Music2,
   Pause,
   Play,
+  Plus,
   Send,
   Trash2,
   Volume2,
@@ -56,6 +57,7 @@ export function ReelsPage() {
   const [outgoingIndex, setOutgoingIndex] = useState<number | null>(null)
   const [hasSlid, setHasSlid] = useState(false)
   const [heartBurstId, setHeartBurstId] = useState<string | null>(null)
+  const [isCaptionExpanded, setIsCaptionExpanded] = useState(false)
 
   const [uploadOpen, setUploadOpen] = useState(false)
   const [videoFile, setVideoFile] = useState<File | null>(null)
@@ -94,6 +96,7 @@ export function ReelsPage() {
   const outgoingReel = outgoingIndex !== null ? reels[outgoingIndex] : null
 
   useEffect(() => {
+    setIsCaptionExpanded(false)
     if (currentReelId) {
       void reelService.recordView(currentReelId).catch(() => {})
     }
@@ -288,7 +291,7 @@ export function ReelsPage() {
     const isOwn = user?.id === reel.author.id
 
     return (
-      <div className="flex items-end justify-center gap-5 h-full max-h-[820px]">
+      <div className="relative flex items-end justify-center md:gap-4 h-full w-full md:w-auto md:max-h-[820px]">
         {/* Left: Reel details & caption (desktop, bottom-aligned) */}
         <div className="hidden lg:flex flex-col justify-end h-full w-64 py-2 shrink-0 text-left">
           <div className="space-y-3">
@@ -329,10 +332,10 @@ export function ReelsPage() {
           </div>
         </div>
 
-        {/* Center: Reel video player */}
+        {/* Center: Reel video player (full-screen on mobile, phone card on desktop) */}
         <div
           onClick={() => handleVideoTap(reel)}
-          className="relative h-full w-[min(92vw,420px)] md:w-[390px] lg:w-[410px] rounded-2xl overflow-hidden bg-black border border-[var(--border-default)] shadow-[var(--shadow-modal)] cursor-pointer select-none"
+          className="relative h-full w-full md:w-[390px] lg:w-[410px] md:rounded-2xl overflow-hidden bg-black md:border md:border-[var(--border-default)] md:shadow-[var(--shadow-modal)] cursor-pointer select-none"
         >
           {reel.videoUrl ? (
             <video
@@ -352,7 +355,18 @@ export function ReelsPage() {
             />
           )}
 
-          <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/55 to-transparent pointer-events-none md:hidden" />
+          <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/85 via-black/35 to-transparent pointer-events-none" />
+
+          {/* Mobile top-left + Create button */}
+          <Link
+            to="/create"
+            aria-label="Create reel"
+            onClick={(e) => e.stopPropagation()}
+            className="md:hidden absolute top-4 left-4 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 backdrop-blur-xs text-white hover:bg-black/60"
+          >
+            <Plus className="h-5 w-5" />
+          </Link>
 
           {heartBurstId === reel.id && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -368,31 +382,61 @@ export function ReelsPage() {
             </div>
           )}
 
+          {/* Mobile bottom-left creator & 1-line expandable caption */}
           <div
-            className="md:hidden absolute bottom-4 left-4 right-14 space-y-1.5"
+            className="md:hidden absolute bottom-22 left-4 right-16 z-20 space-y-2"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-2">
-              <Avatar src={reel.author.avatar} name={reel.author.displayName} size="sm" />
-              <span className="text-xs font-semibold text-white">{reel.author.username}</span>
+            <div className="flex items-center gap-2.5">
+              <Link to={`/profile/${reel.author.username}`} className="flex items-center gap-2 min-w-0">
+                <Avatar src={reel.author.avatar} name={reel.author.displayName} size="sm" />
+                <span className="text-sm font-semibold text-white truncate drop-shadow">
+                  {reel.author.username}
+                </span>
+              </Link>
               {!isOwn && (
                 <button
                   type="button"
                   onClick={() => toggleFollow(reel.author.id)}
-                  className="text-xs font-semibold text-[var(--accent-secondary)] cursor-pointer"
+                  className="rounded-lg border border-white/60 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-xs cursor-pointer"
                 >
                   {following ? 'Following' : 'Follow'}
                 </button>
               )}
             </div>
-            <p className="text-xs text-white/90 line-clamp-2">{reel.caption}</p>
-            <p className="flex items-center gap-1 text-[11px] text-white/70">
-              <Music2 className="h-3 w-3" />
-              <span className="truncate">{reel.audioTrack}</span>
-            </p>
+
+            {(reel.caption || reel.title) && (
+              <button
+                type="button"
+                onClick={() => setIsCaptionExpanded((prev) => !prev)}
+                className={`block w-full text-left cursor-pointer ${
+                  isCaptionExpanded ? 'rounded-xl bg-black/60 p-2.5 backdrop-blur-xs' : ''
+                }`}
+              >
+                {isCaptionExpanded && reel.title && (
+                  <p className="text-xs font-semibold text-white mb-1">{reel.title}</p>
+                )}
+                <p
+                  className={`text-xs text-white/95 leading-relaxed drop-shadow ${
+                    isCaptionExpanded ? '' : 'line-clamp-1'
+                  }`}
+                >
+                  {reel.caption || reel.title}
+                </p>
+                {isCaptionExpanded && reel.audioTrack && (
+                  <p className="mt-1.5 flex items-center gap-1 text-[11px] text-white/80">
+                    <Music2 className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{reel.audioTrack}</span>
+                  </p>
+                )}
+              </button>
+            )}
           </div>
 
-          <div className="absolute bottom-3.5 right-3.5" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="absolute top-4 right-4 md:top-auto md:bottom-3.5 md:right-3.5 z-20"
+            onClick={(e) => e.stopPropagation()}
+          >
             <IconButton
               icon={
                 isMuted ? (
@@ -414,7 +458,8 @@ export function ReelsPage() {
           )}
         </div>
 
-        <div className="flex flex-col items-center gap-4 pb-2 shrink-0">
+        {/* Right-side stats & actions (overlaid on mobile, beside player on desktop) */}
+        <div className="absolute right-3 bottom-22 z-20 flex flex-col items-center gap-3.5 shrink-0 text-white md:static md:z-auto md:pb-2 md:gap-4 md:text-[var(--text-primary)]">
           <button
             type="button"
             onClick={() => void handleToggleLike(reel)}
@@ -422,13 +467,13 @@ export function ReelsPage() {
             aria-label="Like reel"
           >
             <span
-              className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[var(--bg-hover)] ${
-                reel.isLiked ? 'text-[var(--accent-pink)]' : 'text-[var(--text-primary)]'
+              className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors md:hover:bg-[var(--bg-hover)] ${
+                reel.isLiked ? 'text-[var(--accent-pink)]' : 'text-white md:text-[var(--text-primary)]'
               }`}
             >
-              <Heart className={`h-6 w-6 ${reel.isLiked ? 'fill-current' : ''}`} />
+              <Heart className={`h-6 w-6 drop-shadow md:drop-shadow-none ${reel.isLiked ? 'fill-current' : ''}`} />
             </span>
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+            <span className="text-[11px] font-semibold text-white drop-shadow md:font-medium md:text-[var(--text-secondary)] md:drop-shadow-none">
               {formatCompactNumber(reel.likesCount)}
             </span>
           </button>
@@ -439,10 +484,10 @@ export function ReelsPage() {
             className="flex flex-col items-center gap-1 cursor-pointer"
             aria-label="Comment on reel"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
-              <MessageCircle className="h-6 w-6" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-full text-white md:text-[var(--text-primary)] md:hover:bg-[var(--bg-hover)]">
+              <MessageCircle className="h-6 w-6 drop-shadow md:drop-shadow-none" />
             </span>
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+            <span className="text-[11px] font-semibold text-white drop-shadow md:font-medium md:text-[var(--text-secondary)] md:drop-shadow-none">
               {formatCompactNumber(reel.commentsCount)}
             </span>
           </button>
@@ -456,10 +501,10 @@ export function ReelsPage() {
             className="flex flex-col items-center gap-1 cursor-pointer"
             aria-label="Share reel"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
-              <Send className="h-6 w-6" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-full text-white md:text-[var(--text-primary)] md:hover:bg-[var(--bg-hover)]">
+              <Send className="h-6 w-6 drop-shadow md:drop-shadow-none" />
             </span>
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+            <span className="text-[11px] font-semibold text-white drop-shadow md:font-medium md:text-[var(--text-secondary)] md:drop-shadow-none">
               {formatCompactNumber(reel.sharesCount)}
             </span>
           </button>
@@ -471,11 +516,11 @@ export function ReelsPage() {
             aria-label="Bookmark reel"
           >
             <span
-              className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--bg-hover)] ${
-                reel.isBookmarked ? 'text-[var(--accent-secondary)]' : 'text-[var(--text-primary)]'
+              className={`flex h-10 w-10 items-center justify-center rounded-full md:hover:bg-[var(--bg-hover)] ${
+                reel.isBookmarked ? 'text-[var(--accent-secondary)]' : 'text-white md:text-[var(--text-primary)]'
               }`}
             >
-              <Bookmark className={`h-6 w-6 ${reel.isBookmarked ? 'fill-current' : ''}`} />
+              <Bookmark className={`h-6 w-6 drop-shadow md:drop-shadow-none ${reel.isBookmarked ? 'fill-current' : ''}`} />
             </span>
           </button>
 
@@ -521,9 +566,9 @@ export function ReelsPage() {
   }
 
   return (
-    <AppLayout title="Reels" hideDesktopHeader>
+    <AppLayout title="Reels" hideDesktopHeader hideMobileHeader>
       <div
-        className="relative h-[calc(100dvh-7.5rem)] lg:h-[calc(100dvh-2rem)] flex items-center justify-center overflow-hidden px-2 py-2"
+        className="relative h-[100dvh] lg:h-[calc(100dvh-2rem)] flex items-center justify-center overflow-hidden p-0 md:px-2 md:py-2"
         onWheel={handleWheel}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}

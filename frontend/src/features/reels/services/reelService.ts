@@ -76,6 +76,7 @@ export function mapBackendReel(r: BackendReel): Reel {
     isLiked: Boolean(r.is_liked),
     isBookmarked: Boolean(r.is_bookmarked),
     hashtags: r.hashtags ?? [],
+    createdAt: r.created_at,
   }
 }
 
