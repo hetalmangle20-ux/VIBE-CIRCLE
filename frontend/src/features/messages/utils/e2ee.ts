@@ -21,8 +21,12 @@ function hasSubtleCrypto(): boolean {
   return typeof globalThis !== 'undefined' && Boolean(globalThis.crypto?.subtle)
 }
 
-function isCryptoSupported(): boolean {
+export function isE2EESupported(): boolean {
   return hasSubtleCrypto() && typeof indexedDB !== 'undefined'
+}
+
+function isCryptoSupported(): boolean {
+  return isE2EESupported()
 }
 
 function toBase64(bytes: ArrayBuffer | Uint8Array): string {
@@ -112,14 +116,61 @@ export async function hasLocalDeviceKey(userId: string): Promise<boolean> {
 }
 
 export async function fetchOwnServerKey(): Promise<ServerEncryptionKeyBundle | null> {
-  return apiClient.get<ServerEncryptionKeyBundle | null>('/messaging/keys/me/')
+  const data = await apiClient.get<Partial<ServerEncryptionKeyBundle> | null>('/messaging/keys/me/')
+  if (
+    !data ||
+    typeof data.public_key !== 'string' ||
+    !data.public_key ||
+    typeof data.encrypted_private_key !== 'string' ||
+    !data.encrypted_private_key ||
+    typeof data.key_salt !== 'string' ||
+    !data.key_salt ||
+    typeof data.key_iv !== 'string' ||
+    !data.key_iv
+  ) {
+    return null
+  }
+  return data as ServerEncryptionKeyBundle
 }
 
 export async function fetchPeerPublicKey(userId: string): Promise<string | null> {
-  const data = await apiClient.get<{ user_id: string; public_key: string } | null>(
+  const data = await apiClient.get<{ user_id?: string; public_key?: string } | null>(
     `/messaging/keys/${userId}/`,
   )
-  return data?.public_key ?? null
+  return typeof data?.public_key === 'string' && data.public_key ? data.public_key : null
+}
+
+async function createAndUploadKeyPair(
+  userId: string,
+  password: string,
+  confirmKeyReset = false,
+): Promise<void> {
+  const keyPair = await window.crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true,
+    ['deriveKey', 'deriveBits'],
+  )
+  const publicKeyJwk = await window.crypto.subtle.exportKey('jwk', keyPair.publicKey)
+  const privateKeyJwk = await window.crypto.subtle.exportKey('jwk', keyPair.privateKey)
+
+  const salt = window.crypto.getRandomValues(new Uint8Array(16))
+  const iv = window.crypto.getRandomValues(new Uint8Array(12))
+  const wrappingKey = await deriveWrappingKey(password, salt)
+  const encryptedPrivateBuf = await window.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    wrappingKey,
+    new TextEncoder().encode(JSON.stringify(privateKeyJwk)),
+  )
+
+  await apiClient.post('/messaging/keys/me/', {
+    public_key: JSON.stringify(publicKeyJwk),
+    encrypted_private_key: toBase64(encryptedPrivateBuf),
+    key_salt: toBase64(salt),
+    key_iv: toBase64(iv),
+    ...(confirmKeyReset ? { confirm_key_reset: true } : {}),
+  })
+
+  await saveStoredKeyPair({ userId, publicKeyJwk, privateKeyJwk })
 }
 
 /**
@@ -144,31 +195,22 @@ export async function syncE2EEKeysWithPassword(userId: string, password: string)
     return
   }
 
-  const keyPair = await window.crypto.subtle.generateKey(
-    { name: 'ECDH', namedCurve: 'P-256' },
-    true,
-    ['deriveKey', 'deriveBits'],
-  )
-  const publicKeyJwk = await window.crypto.subtle.exportKey('jwk', keyPair.publicKey)
-  const privateKeyJwk = await window.crypto.subtle.exportKey('jwk', keyPair.privateKey)
+  await createAndUploadKeyPair(userId, password, false)
+}
 
-  const salt = window.crypto.getRandomValues(new Uint8Array(16))
-  const iv = window.crypto.getRandomValues(new Uint8Array(12))
-  const wrappingKey = await deriveWrappingKey(password, salt)
-  const encryptedPrivateBuf = await window.crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv },
-    wrappingKey,
-    new TextEncoder().encode(JSON.stringify(privateKeyJwk)),
-  )
-
-  await apiClient.post('/messaging/keys/me/', {
-    public_key: JSON.stringify(publicKeyJwk),
-    encrypted_private_key: toBase64(encryptedPrivateBuf),
-    key_salt: toBase64(salt),
-    key_iv: toBase64(iv),
-  })
-
-  await saveStoredKeyPair({ userId, publicKeyJwk, privateKeyJwk })
+/**
+ * Replaces the user's server-backed E2EE keypair with a new one protected by the
+ * supplied password. Historical messages encrypted for the previous key cannot be
+ * decrypted with the new key.
+ */
+export async function resetE2EEKeysWithPassword(userId: string, password: string): Promise<void> {
+  if (!isCryptoSupported()) {
+    throw new Error('Web Crypto and IndexedDB are required to reset encryption keys.')
+  }
+  if (!password) {
+    throw new Error('Please enter your current account password to protect the new key.')
+  }
+  await createAndUploadKeyPair(userId, password, true)
 }
 
 export async function clearLocalDeviceKey(userId: string): Promise<void> {

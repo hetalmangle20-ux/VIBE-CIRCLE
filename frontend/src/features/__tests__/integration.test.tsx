@@ -152,6 +152,23 @@ vi.mock('../search/services/searchService', () => ({
   },
 }))
 
+vi.mock('../messages/utils/e2ee', () => ({
+  isE2EESupported: () => true,
+  hasLocalDeviceKey: vi.fn(async () => true),
+  fetchOwnServerKey: vi.fn(async () => null),
+  fetchPeerPublicKey: vi.fn(async () => '{"kty":"EC","crv":"P-256","x":"1","y":"2"}'),
+  getLocalPublicKeyString: vi.fn(async () => '{"kty":"EC","crv":"P-256","x":"3","y":"4"}'),
+  computeSafetyNumber: vi.fn(async () => 'ABCD 1234 EF56'),
+  encryptDirectMessage: vi.fn(async (_u: string, _k: string, text: string) => ({
+    content: `v2:${text}`,
+    encryption_iv: 'mockiv123456',
+    is_encrypted: true,
+  })),
+  decryptDirectMessage: vi.fn(async () => null),
+  syncE2EEKeysWithPassword: vi.fn(async () => undefined),
+  clearLocalDeviceKey: vi.fn(async () => undefined),
+}))
+
 vi.mock('../messages/services/messagingService', () => ({
   messagingService: {
     getConversations: vi.fn(),
@@ -452,8 +469,10 @@ describe('Phase 12.1 Complete Frontend API Integration', () => {
 
     await waitFor(() =>
       expect(messagingService.sendMessage).toHaveBeenCalledWith('conv-1', {
-        content: 'Hello Maya',
+        content: 'v2:Hello Maya',
         files: [],
+        is_encrypted: true,
+        encryption_iv: 'mockiv123456',
       }),
     )
   })

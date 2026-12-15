@@ -1,35 +1,22 @@
-# Vibe Circle: Creator Analytics Implementation Status
+# Vibe Circle: Creator Analytics Implementation Status (Phase 14.3)
 
-**Date:** 2026-12-15  
-
----
-
-## 1. Issues Discovered & Fixed
-
-- **Before:** `frontend/src/features/dashboard/pages/DashboardPage.tsx` imported hardcoded mock numbers (`14,820` followers, `84.6K` reach, `6.8%` engagement, static `TOP_CONTENT`) from `mockAnalytics.ts`.
-- **After:**
-  - Added `GET /api/v1/profiles/me/analytics/?range=7d|30d|90d` (`CreatorAnalyticsView` in `backend/apps/profiles/views.py` and `urls.py`).
-  - Updated `DashboardPage.tsx` to fetch and render real database metrics.
+**Date:** 2026-12-16  
 
 ---
 
-## 2. Metric Coverage Matrix
+## 1. Calculation Rules (`GET /api/v1/profiles/me/analytics/?range=7d|30d|90d`)
 
-| Metric | Status | Source |
+| Metric | Type | Source & Status |
 | :--- | :--- | :--- |
-| **Total Followers** | **Real (Live DB)** | `Profile.followers_count` |
-| **Posts & Reels Count** | **Real (Live DB)** | `Post` / `Reel` filtered by `created_at >= since` |
-| **Total Likes, Comments, Shares, Saves** | **Real (Live DB)** | Aggregated from `Post` and `Reel` models |
-| **Reels Views & Views Series** | **Real (Live DB)** | `Reel.views_count` bucketed over `7d` / `30d` / `90d` |
-| **Engagement Rate** | **Real (Calculated)** | `(likes + comments + shares + saves) / total_reel_views * 100` when `total_reel_views > 0`, else `N/A` |
-| **Top Performing Content** | **Real (Live DB)** | User's `Post` and `Reel` items sorted by `likes + comments + shares` |
-| **Profile Visits** | **Not Tracked (`null` / `"Not tracked"`)** | No `ProfileView` tracking model exists in `apps.profiles`. |
-| **Organic Post Reach / Impressions** | **Not Tracked (`null` / `"N/A"`)** | No `PostView` / `PostImpression` tracking model exists in `apps.posts`. |
-
----
-
-## 3. Required Models for Unsupported Metrics (Future Phase)
-
-To support **Profile Visits** and **Post Reach** without fabrication:
-1. `apps.profiles.models.ProfileVisit` (`profile`, `viewer` nullable, `viewer_key`, `created_at`) + deduped visit recording on `PublicProfileView.get`.
-2. `apps.posts.models.PostImpression` (`post`, `viewer` nullable, `viewer_key`, `created_at`) + batch impression endpoint.
+| `followers_count` | **Lifetime** | `Profile.followers_count` (**Implemented & Tested**) |
+| `followers_gained` | **Period** | `Follow.objects.filter(following=user, created_at__gte=since).count()` (**Implemented & Tested**) |
+| `posts_count`, `reels_count` | **Period** | `Post` / `Reel` with `is_deleted=False, created_at__gte=since` (**Implemented & Tested**) |
+| `total_likes` | **Period** | Timestamped `PostLike` + `ReelLike` (`created_at__gte=since`) (**Implemented & Tested**) |
+| `total_comments` | **Period** | Timestamped `PostComment` + `ReelComment` (`is_deleted=False, created_at__gte=since`) (**Implemented & Tested**) |
+| `total_shares` | **Period** | Timestamped `PostShare` + `ReelShare` (`created_at__gte=since`) (**Implemented & Tested**) |
+| `total_saves` | **Period** | Timestamped `PostSave` + `ReelSave` (`created_at__gte=since`) (**Implemented & Tested**) |
+| `total_reel_views` | **Period** | Timestamped `ReelView` (`created_at__gte=since`) (**Implemented & Tested**) |
+| `engagement_rate` | **Period** | `(total_likes + total_comments + total_shares + total_saves) / total_reel_views * 100` when `total_reel_views > 0`, else `null` (**Implemented & Tested**) |
+| `top_content` | **Lifetime per-item** | Top 10 `Post` & `Reel` sorted by lifetime `likes_count + comments_count + shares_count` (**Implemented**) |
+| `profile_views` | **Unavailable** | `null` (`"Not tracked"` in UI) — no `ProfileVisit` model exists (**Not Implemented**) |
+| `post_reach` | **Unavailable** | `null` (`"N/A"` in UI) — no `PostImpression` model exists (**Not Implemented**) |

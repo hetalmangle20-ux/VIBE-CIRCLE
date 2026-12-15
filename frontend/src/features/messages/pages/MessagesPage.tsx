@@ -39,6 +39,8 @@ import {
   fetchPeerPublicKey,
   getLocalPublicKeyString,
   hasLocalDeviceKey,
+  isE2EESupported,
+  resetE2EEKeysWithPassword,
   syncE2EEKeysWithPassword,
 } from '../utils/e2ee'
 
@@ -66,12 +68,15 @@ export function MessagesPage() {
   const [followerContacts, setFollowerContacts] = useState<BackendSearchUser[]>([])
   const [reportMessage, setReportMessage] = useState<BackendMessage | null>(null)
 
-  const [hasDeviceKey, setHasDeviceKey] = useState(true)
+  const [hasDeviceKey, setHasDeviceKey] = useState(false)
+  const [isInitializingKeys, setIsInitializingKeys] = useState(true)
+  const [peerKeyStatus, setPeerKeyStatus] = useState<'loading' | 'available' | 'unavailable'>('loading')
   const [needsUnlockPrompt, setNeedsUnlockPrompt] = useState(false)
   const [unlockModalOpen, setUnlockModalOpen] = useState(false)
   const [unlockPassword, setUnlockPassword] = useState('')
   const [unlockError, setUnlockError] = useState('')
   const [isUnlocking, setIsUnlocking] = useState(false)
+  const [confirmKeyReset, setConfirmKeyReset] = useState(false)
   const [decryptedMap, setDecryptedMap] = useState<Record<string, string>>({})
   const [safetyNumber, setSafetyNumber] = useState<string | null>(null)
   const peerKeysRef = useRef<Record<string, string | null>>({})
@@ -166,19 +171,28 @@ export function MessagesPage() {
   )
 
   useEffect(() => {
-    if (!isAuthenticated || !user?.id) return
+    if (!isAuthenticated || !user?.id) {
+      setIsInitializingKeys(false)
+      setHasDeviceKey(false)
+      return
+    }
     let cancelled = false
+    setIsInitializingKeys(true)
     void Promise.all([
       hasLocalDeviceKey(user.id),
       Promise.resolve(fetchOwnServerKey()).catch(() => null),
-    ]).then(([localOk, serverBundle]) => {
-      if (cancelled) return
-      setHasDeviceKey(localOk)
-      if (!localOk && serverBundle) {
-        setNeedsUnlockPrompt(true)
-        setUnlockModalOpen(true)
-      }
-    })
+    ])
+      .then(([localOk, serverBundle]) => {
+        if (cancelled) return
+        setHasDeviceKey(localOk)
+        if (!localOk && serverBundle) {
+          setNeedsUnlockPrompt(true)
+          setUnlockModalOpen(true)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsInitializingKeys(false)
+      })
     return () => {
       cancelled = true
     }
@@ -187,21 +201,33 @@ export function MessagesPage() {
   useEffect(() => {
     const conv = conversations.find((c) => c.id === activeId) ?? null
     const peerId = getPeerUserId(conv)
-    if (!user?.id || !peerId || !hasDeviceKey) {
+    if (!conv || conv.type !== 'direct' || !peerId) {
+      setPeerKeyStatus('unavailable')
       setSafetyNumber(null)
       return
     }
     let cancelled = false
-    void Promise.all([getLocalPublicKeyString(user.id), getCachedPeerKey(peerId)])
-      .then(([myPub, peerPub]) => {
-        if (!myPub || !peerPub) return null
-        return computeSafetyNumber(myPub, peerPub)
+    setPeerKeyStatus('loading')
+    void getCachedPeerKey(peerId)
+      .then((peerPub) => {
+        if (cancelled) return
+        setPeerKeyStatus(peerPub ? 'available' : 'unavailable')
+        if (!peerPub || !user?.id || !hasDeviceKey) {
+          setSafetyNumber(null)
+          return
+        }
+        return getLocalPublicKeyString(user.id).then((myPub) =>
+          myPub ? computeSafetyNumber(myPub, peerPub) : null,
+        )
       })
       .then((sn) => {
-        if (!cancelled) setSafetyNumber(sn)
+        if (!cancelled && typeof sn !== 'undefined') setSafetyNumber(sn)
       })
       .catch(() => {
-        if (!cancelled) setSafetyNumber(null)
+        if (!cancelled) {
+          setPeerKeyStatus('unavailable')
+          setSafetyNumber(null)
+        }
       })
     return () => {
       cancelled = true
@@ -285,6 +311,18 @@ export function MessagesPage() {
     }
   }
 
+  const e2eeSupported = isE2EESupported()
+  const directEncryptionState = useMemo(() => {
+    if (!activeConversation) return 'none' as const
+    if (activeConversation.type === 'group') return 'group_not_e2ee' as const
+    if (!e2eeSupported) return 'unavailable' as const
+    if (isInitializingKeys) return 'initializing' as const
+    if (!hasDeviceKey) return 'locked' as const
+    if (peerKeyStatus === 'loading') return 'checking' as const
+    if (peerKeyStatus === 'unavailable') return 'peer_unavailable' as const
+    return 'encrypted' as const
+  }, [activeConversation, e2eeSupported, isInitializingKeys, hasDeviceKey, peerKeyStatus])
+
   const handleSend = async (e: FormEvent) => {
     e.preventDefault()
     if (!activeConversation || (!draft.trim() && attachmentFiles.length === 0)) return
@@ -296,15 +334,23 @@ export function MessagesPage() {
 
       const peerId = getPeerUserId(activeConversation)
       const isDirect = activeConversation.type === 'direct'
-      const browserCryptoReady =
-        typeof globalThis !== 'undefined' &&
-        Boolean(globalThis.crypto?.subtle) &&
-        typeof indexedDB !== 'undefined'
 
-      if (isDirect && plaintext && browserCryptoReady) {
+      if (isDirect && plaintext) {
+        if (!e2eeSupported) {
+          showToast('Encryption unavailable in this browser. Direct message was not sent.', {
+            variant: 'error',
+          })
+          return
+        }
+        if (isInitializingKeys || peerKeyStatus === 'loading') {
+          showToast('Encryption keys are still initializing. Please wait a moment.', {
+            variant: 'info',
+          })
+          return
+        }
         if (!user?.id || !hasDeviceKey) {
           setUnlockModalOpen(true)
-          showToast('Unlock your encryption key on this device before sending messages.', {
+          showToast('Encryption key locked. Unlock with your password before sending.', {
             variant: 'error',
           })
           return
@@ -312,7 +358,7 @@ export function MessagesPage() {
         const peerKey = peerId ? await getCachedPeerKey(peerId) : null
         if (!peerKey || !peerId) {
           showToast(
-            'Recipient has not enabled end-to-end encryption yet. Message was not sent.',
+            'Recipient encryption key unavailable. Direct message was not sent.',
             { variant: 'error' },
           )
           return
@@ -322,7 +368,7 @@ export function MessagesPage() {
           recipientId: peerId,
         })
         if (!encrypted) {
-          showToast('Encryption failed. Message was not sent.', { variant: 'error' })
+          showToast('Encryption failed. Direct message was not sent.', { variant: 'error' })
           return
         }
         sendContent = encrypted.content
@@ -360,12 +406,48 @@ export function MessagesPage() {
       setNeedsUnlockPrompt(false)
       setUnlockModalOpen(false)
       setUnlockPassword('')
+      setConfirmKeyReset(false)
       showToast('Encrypted messages unlocked on this device!', { variant: 'success' })
       if (activeId) {
         void loadMessages(activeId)
       }
-    } catch {
-      setUnlockError('Incorrect password. Please enter your account password to unlock messages.')
+    } catch (err) {
+      const isWrongPassword =
+        typeof DOMException !== 'undefined' &&
+        err instanceof DOMException &&
+        err.name === 'OperationError'
+      setUnlockError(
+        isWrongPassword
+          ? 'Incorrect password. If you reset your account password recently, enter your previous password or reset your encryption key below.'
+          : err instanceof Error && err.message
+            ? err.message
+            : 'Unable to unlock encryption keys. Please try again.',
+      )
+    } finally {
+      setIsUnlocking(false)
+    }
+  }
+
+  const handleResetEncryptionKey = async () => {
+    if (!user?.id || !unlockPassword) {
+      setUnlockError('Enter your current account password above to protect the new encryption key.')
+      return
+    }
+    setUnlockError('')
+    setIsUnlocking(true)
+    try {
+      await resetE2EEKeysWithPassword(user.id, unlockPassword)
+      setHasDeviceKey(true)
+      setNeedsUnlockPrompt(false)
+      setUnlockModalOpen(false)
+      setUnlockPassword('')
+      setConfirmKeyReset(false)
+      showToast('New encryption key created for future messages.', { variant: 'success' })
+      if (activeId) {
+        void loadMessages(activeId)
+      }
+    } catch (err) {
+      setUnlockError(err instanceof Error ? err.message : 'Unable to reset encryption key.')
     } finally {
       setIsUnlocking(false)
     }
@@ -540,15 +622,21 @@ export function MessagesPage() {
                       {getConversationMeta(activeConversation).name}
                     </p>
                     <p className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-                      {activeConversation.type === 'direct' && hasDeviceKey ? (
+                      {directEncryptionState === 'encrypted' ? (
                         <>
                           <Lock className="h-3 w-3 text-[var(--accent-secondary)]" />
                           <span>End-to-end encrypted · Synced via REST polling</span>
                         </>
-                      ) : activeConversation.type === 'group' ? (
-                        <span>Group chat (not E2EE) · Synced via REST polling</span>
+                      ) : directEncryptionState === 'unavailable' ? (
+                        <span>Encryption unavailable · Synced via REST polling</span>
+                      ) : directEncryptionState === 'locked' ? (
+                        <span>Encryption key locked · Synced via REST polling</span>
+                      ) : directEncryptionState === 'peer_unavailable' ? (
+                        <span>Recipient encryption key unavailable · Synced via REST polling</span>
+                      ) : directEncryptionState === 'group_not_e2ee' ? (
+                        <span>Group chat not end-to-end encrypted · Synced via REST polling</span>
                       ) : (
-                        <span>Locked on this device · Synced via REST polling</span>
+                        <span>Checking encryption status... · Synced via REST polling</span>
                       )}
                     </p>
                   </div>
@@ -623,7 +711,7 @@ export function MessagesPage() {
                               )}
                               {!msg.is_encrypted && activeConversation.type === 'direct' && (
                                 <span className="mt-1 block text-[9px] opacity-70">
-                                  Unencrypted legacy message
+                                  Legacy unencrypted message
                                 </span>
                               )}
                               {msg.attachments.map((att) => (
@@ -702,9 +790,19 @@ export function MessagesPage() {
                 className="border-t border-[var(--border-default)] p-3 sm:p-4 space-y-2"
               >
                 {attachmentFiles.length > 0 && (
-                  <p className="text-[11px] text-[var(--text-secondary)]">
-                    {attachmentFiles.length} attachment(s) ready
-                  </p>
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-200">
+                    <span>
+                      {attachmentFiles.length} attachment(s) ready — attachments are uploaded over
+                      HTTPS and are not end-to-end encrypted.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAttachmentFiles([])}
+                      className="font-medium text-[var(--accent-secondary)] hover:underline cursor-pointer shrink-0"
+                    >
+                      Clear
+                    </button>
+                  </div>
                 )}
                 <div className="flex items-center gap-2 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] px-3 py-1.5">
                   <label className="cursor-pointer p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
@@ -812,13 +910,50 @@ export function MessagesPage() {
             onChange={(e) => setUnlockPassword(e.target.value)}
             placeholder="Enter your password"
           />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setUnlockModalOpen(false)}>
-              Later
-            </Button>
-            <Button type="submit" variant="gradient" isLoading={isUnlocking}>
-              Unlock Messages
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {!confirmKeyReset ? (
+              <button
+                type="button"
+                onClick={() => setConfirmKeyReset(true)}
+                className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline"
+              >
+                Forgot old key password?
+              </button>
+            ) : (
+              <div className="w-full rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-2">
+                <p className="text-[11px] text-amber-200 leading-relaxed">
+                  Resetting your encryption key creates a new key protected by the password entered
+                  above. <strong>Old encrypted messages cannot be decrypted</strong> with the new key.
+                </p>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setConfirmKeyReset(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    isLoading={isUnlocking}
+                    onClick={handleResetEncryptionKey}
+                  >
+                    Confirm Reset Key
+                  </Button>
+                </div>
+              </div>
+            )}
+            <div className="flex justify-end gap-2 ml-auto">
+              <Button type="button" variant="secondary" onClick={() => setUnlockModalOpen(false)}>
+                Later
+              </Button>
+              <Button type="submit" variant="gradient" isLoading={isUnlocking}>
+                Unlock Messages
+              </Button>
+            </div>
           </div>
         </form>
       </Modal>

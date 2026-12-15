@@ -1,164 +1,313 @@
-import { describe, expect, it } from 'vitest'
-import { computeSafetyNumber } from '../utils/e2ee'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-async function generateTestKeyPair() {
-  const pair = await globalThis.crypto.subtle.generateKey(
-    { name: 'ECDH', namedCurve: 'P-256' },
-    true,
-    ['deriveKey', 'deriveBits'],
-  )
-  return {
-    pair,
-    publicKeyStr: JSON.stringify(await globalThis.crypto.subtle.exportKey('jwk', pair.publicKey)),
+const serverKeys = new Map<string, Record<string, string>>()
+let activeAuthUserId = 'alice'
+
+vi.mock('../../../services/api/apiClient', () => ({
+  apiClient: {
+    get: vi.fn(async (path: string) => {
+      if (path === '/messaging/keys/me/') {
+        return serverKeys.get(activeAuthUserId) ?? null
+      }
+      const match = path.match(/^\/messaging\/keys\/([^/]+)\/$/)
+      if (match) {
+        const bundle = serverKeys.get(match[1])
+        return bundle ? { user_id: match[1], public_key: bundle.public_key } : null
+      }
+      return null
+    }),
+    post: vi.fn(async (path: string, body: Record<string, string>) => {
+      if (path === '/messaging/keys/me/') {
+        serverKeys.set(activeAuthUserId, { ...body })
+        return body
+      }
+      return body
+    }),
+  },
+}))
+
+const idbMemory = new Map<string, unknown>()
+
+function installInMemoryIndexedDB() {
+  const makeRequest = <T,>(run: () => T) => {
+    const req: {
+      result?: T
+      error?: unknown
+      onsuccess?: (() => void) | null
+      onerror?: (() => void) | null
+    } = {}
+    queueMicrotask(() => {
+      try {
+        req.result = run()
+        req.onsuccess?.()
+      } catch (err) {
+        req.error = err
+        req.onerror?.()
+      }
+    })
+    return req
   }
+
+  const fakeDb = {
+    objectStoreNames: { contains: () => true },
+    createObjectStore: () => ({}),
+    transaction: () => ({
+      objectStore: () => ({
+        get: (key: string) => makeRequest(() => idbMemory.get(key)),
+        put: (val: { userId: string }) => makeRequest(() => {
+          idbMemory.set(val.userId, val)
+        }),
+        delete: (key: string) => makeRequest(() => {
+          idbMemory.delete(key)
+        }),
+      }),
+    }),
+  }
+
+  Object.defineProperty(globalThis, 'indexedDB', {
+    configurable: true,
+    writable: true,
+    value: {
+      open: () => {
+        const req: {
+          result?: typeof fakeDb
+          onsuccess?: (() => void) | null
+          onupgradeneeded?: (() => void) | null
+          onerror?: (() => void) | null
+        } = { result: fakeDb }
+        queueMicrotask(() => {
+          req.onupgradeneeded?.()
+          req.onsuccess?.()
+        })
+        return req
+      },
+    },
+  })
 }
 
-async function deriveSharedAes(privateKey: CryptoKey, peerPublicKeyStr: string) {
-  const peerPub = await globalThis.crypto.subtle.importKey(
-    'jwk',
-    JSON.parse(peerPublicKeyStr) as JsonWebKey,
-    { name: 'ECDH', namedCurve: 'P-256' },
-    false,
-    [],
-  )
-  return globalThis.crypto.subtle.deriveKey(
-    { name: 'ECDH', public: peerPub },
-    privateKey,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt'],
-  )
-}
+import {
+  clearLocalDeviceKey,
+  computeSafetyNumber,
+  decryptDirectMessage,
+  encryptDirectMessage,
+  fetchOwnServerKey,
+  fetchPeerPublicKey,
+  getLocalPublicKeyString,
+  hasLocalDeviceKey,
+  isE2EESupported,
+  resetE2EEKeysWithPassword,
+  rewrapE2EEKeyWithNewPassword,
+  syncE2EEKeysWithPassword,
+} from '../utils/e2ee'
 
-describe('E2EE Cryptographic Guarantees', () => {
-  it('encrypts with AES-GCM 256 + ECDH P-256 so sender & recipient decrypt, others fail', async () => {
-    const alice = await generateTestKeyPair()
-    const bob = await generateTestKeyPair()
-    const mallory = await generateTestKeyPair()
-
-    const aliceToBobKey = await deriveSharedAes(alice.pair.privateKey, bob.publicKeyStr)
-    const bobFromAliceKey = await deriveSharedAes(bob.pair.privateKey, alice.publicKeyStr)
-    const malloryKey = await deriveSharedAes(mallory.pair.privateKey, alice.publicKeyStr)
-
-    const iv = globalThis.crypto.getRandomValues(new Uint8Array(12))
-    const plaintext = 'Confidential Vibe Circle message'
-    const ciphertext = new Uint8Array(
-      await globalThis.crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv },
-        aliceToBobKey,
-        new TextEncoder().encode(plaintext),
-      ),
-    )
-
-    // Recipient decrypts
-    const bobPlain = await globalThis.crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv },
-      bobFromAliceKey,
-      ciphertext,
-    )
-    expect(new TextDecoder().decode(bobPlain)).toBe(plaintext)
-
-    // Sender can also decrypt their own sent message using (alicePriv, bobPub)
-    const aliceSelfPlain = await globalThis.crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv },
-      aliceToBobKey,
-      ciphertext,
-    )
-    expect(new TextDecoder().decode(aliceSelfPlain)).toBe(plaintext)
-
-    // Wrong key (Mallory) fails
-    await expect(
-      globalThis.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, malloryKey, ciphertext),
-    ).rejects.toThrow()
-
-    // Modified auth tag / ciphertext fails
-    const tampered = new Uint8Array(ciphertext)
-    tampered[tampered.length - 1] ^= 0xff
-    await expect(
-      globalThis.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, bobFromAliceKey, tampered),
-    ).rejects.toThrow()
-
-    // Wrong IV fails
-    const wrongIv = globalThis.crypto.getRandomValues(new Uint8Array(12))
-    await expect(
-      globalThis.crypto.subtle.decrypt({ name: 'AES-GCM', iv: wrongIv }, bobFromAliceKey, ciphertext),
-    ).rejects.toThrow()
+describe('E2EE Production Functions (Phase 14.3)', () => {
+  beforeEach(() => {
+    serverKeys.clear()
+    idbMemory.clear()
+    installInMemoryIndexedDB()
   })
 
-  it('produces symmetric safety numbers and detects public key changes', async () => {
-    const alice = await generateTestKeyPair()
-    const bob = await generateTestKeyPair()
-    const bobRotated = await generateTestKeyPair()
+  it('1-3. Alice and Bob encrypt/decrypt bidirectionally and sender decrypts own message', async () => {
+    activeAuthUserId = 'alice'
+    await syncE2EEKeysWithPassword('alice', 'AliceStrongPass1!')
+    activeAuthUserId = 'bob'
+    await syncE2EEKeysWithPassword('bob', 'BobStrongPass1!')
 
-    const snAB = await computeSafetyNumber(alice.publicKeyStr, bob.publicKeyStr)
-    const snBA = await computeSafetyNumber(bob.publicKeyStr, alice.publicKeyStr)
-    const snRotated = await computeSafetyNumber(alice.publicKeyStr, bobRotated.publicKeyStr)
+    const alicePub = (await fetchPeerPublicKey('alice'))!
+    const bobPub = (await fetchPeerPublicKey('bob'))!
 
-    expect(snAB).toBeTruthy()
-    expect(snAB).toBe(snBA)
-    expect(snRotated).not.toBe(snAB)
+    // Alice -> Bob
+    const encA = await encryptDirectMessage('alice', bobPub, 'Hello Bob', {
+      conversationId: 'conv-1',
+      recipientId: 'bob',
+    })
+    expect(encA).not.toBeNull()
+    expect(encA!.content.startsWith('v2:')).toBe(true)
+
+    const decBob = await decryptDirectMessage('bob', alicePub, encA!.content, encA!.encryption_iv, {
+      conversationId: 'conv-1',
+      senderId: 'alice',
+      recipientId: 'bob',
+    })
+    expect(decBob).toBe('Hello Bob')
+
+    // Sender self-decryption
+    const decAliceSelf = await decryptDirectMessage(
+      'alice',
+      bobPub,
+      encA!.content,
+      encA!.encryption_iv,
+      { conversationId: 'conv-1', senderId: 'alice', recipientId: 'bob' },
+    )
+    expect(decAliceSelf).toBe('Hello Bob')
+
+    // Bob -> Alice
+    const encB = await encryptDirectMessage('bob', alicePub, 'Hi Alice', {
+      conversationId: 'conv-1',
+      recipientId: 'alice',
+    })
+    const decAlice = await decryptDirectMessage('alice', bobPub, encB!.content, encB!.encryption_iv, {
+      conversationId: 'conv-1',
+      senderId: 'bob',
+      recipientId: 'alice',
+    })
+    expect(decAlice).toBe('Hi Alice')
   })
 
-  it('derives HKDF-SHA-256 directional keys and binds AAD to conversation and sender', async () => {
-    const alice = await generateTestKeyPair()
-    const bob = await generateTestKeyPair()
-    const enc = new TextEncoder()
+  it('4-7. Rejects wrong conversation, altered AAD sender, tampered ciphertext, and modified IV', async () => {
+    activeAuthUserId = 'alice'
+    await syncE2EEKeysWithPassword('alice', 'AliceStrongPass1!')
+    activeAuthUserId = 'bob'
+    await syncE2EEKeysWithPassword('bob', 'BobStrongPass1!')
 
-    const deriveV2 = async (priv: CryptoKey, peerPubStr: string, convId: string, sId: string, rId: string) => {
-      const peerPub = await globalThis.crypto.subtle.importKey(
-        'jwk',
-        JSON.parse(peerPubStr) as JsonWebKey,
-        { name: 'ECDH', namedCurve: 'P-256' },
-        false,
-        [],
-      )
-      const bits = await globalThis.crypto.subtle.deriveBits({ name: 'ECDH', public: peerPub }, priv, 256)
-      const base = await globalThis.crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey'])
-      return globalThis.crypto.subtle.deriveKey(
-        {
-          name: 'HKDF',
-          hash: 'SHA-256',
-          salt: enc.encode(convId),
-          info: enc.encode(`VIBE-CIRCLE-E2EE-V2|${sId}|${rId}`),
-        },
-        base,
-        { name: 'AES-GCM', length: 256 },
-        false,
-        ['encrypt', 'decrypt'],
-      )
+    const alicePub = (await fetchPeerPublicKey('alice'))!
+    const bobPub = (await fetchPeerPublicKey('bob'))!
+
+    const enc = (await encryptDirectMessage('alice', bobPub, 'Secret', {
+      conversationId: 'conv-1',
+      recipientId: 'bob',
+    }))!
+
+    // Different conversation salt/AAD fails
+    expect(
+      await decryptDirectMessage('bob', alicePub, enc.content, enc.encryption_iv, {
+        conversationId: 'conv-2',
+        senderId: 'alice',
+        recipientId: 'bob',
+      }),
+    ).toBeNull()
+
+    // Altered sender in AAD fails
+    expect(
+      await decryptDirectMessage('bob', alicePub, enc.content, enc.encryption_iv, {
+        conversationId: 'conv-1',
+        senderId: 'mallory',
+        recipientId: 'bob',
+      }),
+    ).toBeNull()
+
+    // Tampered ciphertext fails
+    const raw = atob(enc.content.slice(3))
+    const tampered = `v2:${btoa(`${raw.slice(0, -1)}${String.fromCharCode(raw.charCodeAt(raw.length - 1) ^ 0xff)}`)}`
+    expect(
+      await decryptDirectMessage('bob', alicePub, tampered, enc.encryption_iv, {
+        conversationId: 'conv-1',
+        senderId: 'alice',
+        recipientId: 'bob',
+      }),
+    ).toBeNull()
+
+    // Modified IV fails
+    const badIv = btoa('123456789012')
+    expect(
+      await decryptDirectMessage('bob', alicePub, enc.content, badIv, {
+        conversationId: 'conv-1',
+        senderId: 'alice',
+        recipientId: 'bob',
+      }),
+    ).toBeNull()
+  })
+
+  it('8-12. Handles locked sender key, missing/invalid peer key, invalid base64, and unsupported crypto', async () => {
+    activeAuthUserId = 'alice'
+    await syncE2EEKeysWithPassword('alice', 'AliceStrongPass1!')
+    activeAuthUserId = 'bob'
+    await syncE2EEKeysWithPassword('bob', 'BobStrongPass1!')
+    const bobPub = (await fetchPeerPublicKey('bob'))!
+
+    // Locked sender key blocks encryption
+    await clearLocalDeviceKey('alice')
+    expect(await hasLocalDeviceKey('alice')).toBe(false)
+    expect(
+      await encryptDirectMessage('alice', bobPub, 'Blocked', {
+        conversationId: 'conv-1',
+        recipientId: 'bob',
+      }),
+    ).toBeNull()
+
+    // Unlock on new device with password restores decryption
+    activeAuthUserId = 'alice'
+    await syncE2EEKeysWithPassword('alice', 'AliceStrongPass1!')
+    expect(await hasLocalDeviceKey('alice')).toBe(true)
+
+    // Invalid public key & invalid base64 rejected
+    await expect(
+      encryptDirectMessage('alice', 'not-valid-json', 'Test', {
+        conversationId: 'conv-1',
+        recipientId: 'bob',
+      }),
+    ).rejects.toThrow()
+    expect(
+      await decryptDirectMessage('alice', bobPub, 'v2:!!!bad-base64!!!', btoa('123456789012'), {
+        conversationId: 'conv-1',
+        senderId: 'bob',
+        recipientId: 'alice',
+      }),
+    ).toBeNull()
+
+    // Unsupported browser (no indexedDB) reports unsupported
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: undefined })
+    expect(isE2EESupported()).toBe(false)
+    expect(
+      await encryptDirectMessage('alice', bobPub, 'Blocked', {
+        conversationId: 'conv-1',
+        recipientId: 'bob',
+      }),
+    ).toBeNull()
+  })
+
+  it('13-16. Supports legacy V1 messages, unique 12-byte IVs, password rewrap, and symmetric safety numbers', async () => {
+    activeAuthUserId = 'alice'
+    await syncE2EEKeysWithPassword('alice', 'AliceOldPass1!')
+    activeAuthUserId = 'bob'
+    await syncE2EEKeysWithPassword('bob', 'BobStrongPass1!')
+
+    const alicePub = (await getLocalPublicKeyString('alice'))!
+    const bobPub = (await getLocalPublicKeyString('bob'))!
+
+    // Legacy V1 (no context) remains decryptable
+    const v1Enc = (await encryptDirectMessage('alice', bobPub, 'Legacy V1'))!
+    expect(v1Enc.content.startsWith('v2:')).toBe(false)
+    expect(await decryptDirectMessage('bob', alicePub, v1Enc.content, v1Enc.encryption_iv)).toBe(
+      'Legacy V1',
+    )
+
+    // Fresh 12-byte IVs on repeated encryptions
+    const ivSet = new Set<string>()
+    for (let i = 0; i < 10; i += 1) {
+      const msg = (await encryptDirectMessage('alice', bobPub, `Msg ${i}`, {
+        conversationId: 'conv-1',
+        recipientId: 'bob',
+      }))!
+      expect(atob(msg.encryption_iv).length).toBe(12)
+      ivSet.add(msg.encryption_iv)
     }
+    expect(ivSet.size).toBe(10)
 
-    const sendKey = await deriveV2(alice.pair.privateKey, bob.publicKeyStr, 'conv-1', 'alice', 'bob')
-    const recvKey = await deriveV2(bob.pair.privateKey, alice.publicKeyStr, 'conv-1', 'alice', 'bob')
-    const wrongConvKey = await deriveV2(bob.pair.privateKey, alice.publicKeyStr, 'conv-2', 'alice', 'bob')
+    // Password change re-wraps private key without changing public key
+    activeAuthUserId = 'alice'
+    await rewrapE2EEKeyWithNewPassword('alice', 'AliceOldPass1!', 'AliceNewPass2!')
+    await clearLocalDeviceKey('alice')
+    await syncE2EEKeysWithPassword('alice', 'AliceNewPass2!')
+    expect(await getLocalPublicKeyString('alice')).toBe(alicePub)
 
-    const iv = globalThis.crypto.getRandomValues(new Uint8Array(12))
-    const aad = enc.encode('conv-1|alice')
-    const cipher = await globalThis.crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv, additionalData: aad },
-      sendKey,
-      enc.encode('HKDF + AAD secret'),
+    // Symmetric safety numbers
+    expect(await computeSafetyNumber(alicePub, bobPub)).toBe(
+      await computeSafetyNumber(bobPub, alicePub),
     )
+  })
 
-    const plain = await globalThis.crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv, additionalData: aad },
-      recvKey,
-      cipher,
-    )
-    expect(new TextDecoder().decode(plain)).toBe('HKDF + AAD secret')
+  it('17. Treats empty {} server envelope from /messaging/keys/me/ as null and supports explicit key reset', async () => {
+    activeAuthUserId = 'charlie'
+    serverKeys.set('charlie', {} as unknown as Record<string, string>)
 
-    // Wrong AAD (replayed to another conversation) must fail
-    await expect(
-      globalThis.crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv, additionalData: enc.encode('conv-2|alice') },
-        recvKey,
-        cipher,
-      ),
-    ).rejects.toThrow()
+    expect(await fetchOwnServerKey()).toBeNull()
+    await syncE2EEKeysWithPassword('charlie', 'CharliePass1!')
+    expect(await hasLocalDeviceKey('charlie')).toBe(true)
 
-    // Wrong conversation HKDF salt must fail
-    await expect(
-      globalThis.crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aad }, wrongConvKey, cipher),
-    ).rejects.toThrow()
+    const firstPub = (await getLocalPublicKeyString('charlie'))!
+    await resetE2EEKeysWithPassword('charlie', 'CharliePass1!')
+    const secondPub = (await getLocalPublicKeyString('charlie'))!
+    expect(secondPub).not.toBe(firstPub)
   })
 })

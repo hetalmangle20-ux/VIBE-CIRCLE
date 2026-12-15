@@ -150,7 +150,7 @@ class CoverUploadView(APIView):
 
 
 class CreatorAnalyticsView(APIView):
-    """Return real creator analytics aggregated from posts, reels, and profile counts."""
+    """Return period-accurate creator analytics from timestamped interaction events."""
 
     permission_classes = [IsAuthenticated]
 
@@ -158,8 +158,9 @@ class CreatorAnalyticsView(APIView):
     def get(self, request):
         from datetime import timedelta
         from django.utils import timezone
-        from apps.posts.models import Post
-        from apps.reels.models import Reel
+        from apps.posts.models import Post, PostComment, PostLike, PostSave, PostShare
+        from apps.reels.models import Reel, ReelComment, ReelLike, ReelSave, ReelShare, ReelView
+        from apps.social.models import Follow
 
         range_key = request.query_params.get('range', '7d')
         days_map = {'7d': 7, '30d': 30, '90d': 90}
@@ -171,23 +172,80 @@ class CreatorAnalyticsView(APIView):
         since = now - timedelta(days=days)
 
         profile = get_or_create_profile(request.user)
-        posts = list(
-            Post.objects.filter(user=request.user, is_deleted=False, created_at__gte=since)
+
+        # Period-based timestamped events
+        followers_gained = Follow.objects.filter(
+            following=request.user, created_at__gte=since
+        ).count()
+        posts_created = Post.objects.filter(
+            user=request.user, is_deleted=False, created_at__gte=since
+        ).count()
+        reels_created = Reel.objects.filter(
+            user=request.user, is_deleted=False, created_at__gte=since
+        ).count()
+
+        post_like_ts = list(
+            PostLike.objects.filter(post__user=request.user, created_at__gte=since).values_list(
+                'created_at', flat=True
+            )
         )
-        reels = list(
-            Reel.objects.filter(user=request.user, is_deleted=False, created_at__gte=since)
+        post_comment_ts = list(
+            PostComment.objects.filter(
+                post__user=request.user, is_deleted=False, created_at__gte=since
+            ).values_list('created_at', flat=True)
+        )
+        post_share_ts = list(
+            PostShare.objects.filter(post__user=request.user, created_at__gte=since).values_list(
+                'created_at', flat=True
+            )
+        )
+        post_save_count = PostSave.objects.filter(
+            post__user=request.user, created_at__gte=since
+        ).count()
+
+        reel_like_ts = list(
+            ReelLike.objects.filter(reel__user=request.user, created_at__gte=since).values_list(
+                'created_at', flat=True
+            )
+        )
+        reel_comment_ts = list(
+            ReelComment.objects.filter(
+                reel__user=request.user, is_deleted=False, created_at__gte=since
+            ).values_list('created_at', flat=True)
+        )
+        reel_share_ts = list(
+            ReelShare.objects.filter(reel__user=request.user, created_at__gte=since).values_list(
+                'created_at', flat=True
+            )
+        )
+        reel_save_count = ReelSave.objects.filter(
+            reel__user=request.user, created_at__gte=since
+        ).count()
+        reel_view_ts = list(
+            ReelView.objects.filter(reel__user=request.user, created_at__gte=since).values_list(
+                'created_at', flat=True
+            )
         )
 
-        total_likes = sum(p.likes_count for p in posts) + sum(r.likes_count for r in reels)
-        total_comments = sum(p.comments_count for p in posts) + sum(r.comments_count for r in reels)
-        total_shares = sum(p.shares_count for p in posts) + sum(r.shares_count for r in reels)
-        total_saves = sum(p.saves_count for p in posts) + sum(r.saves_count for r in reels)
-        total_reel_views = sum(r.views_count for r in reels)
+        total_likes = len(post_like_ts) + len(reel_like_ts)
+        total_comments = len(post_comment_ts) + len(reel_comment_ts)
+        total_shares = len(post_share_ts) + len(reel_share_ts)
+        total_saves = post_save_count + reel_save_count
+        total_reel_views = len(reel_view_ts)
         total_interactions = total_likes + total_comments + total_shares + total_saves
         engagement_rate = (
             round((total_interactions / total_reel_views) * 100, 2)
             if total_reel_views > 0
             else None
+        )
+
+        all_engagement_ts = (
+            post_like_ts
+            + post_comment_ts
+            + post_share_ts
+            + reel_like_ts
+            + reel_comment_ts
+            + reel_share_ts
         )
 
         bucket_count = 7 if days == 7 else 4 if days == 30 else 3
@@ -196,13 +254,8 @@ class CreatorAnalyticsView(APIView):
         for idx in range(bucket_count):
             b_start = since + timedelta(days=idx * bucket_days)
             b_end = since + timedelta(days=(idx + 1) * bucket_days)
-            b_posts = [p for p in posts if b_start <= p.created_at < b_end]
-            b_reels = [r for r in reels if b_start <= r.created_at < b_end]
-            b_views = sum(r.views_count for r in b_reels)
-            b_eng = (
-                sum(p.likes_count + p.comments_count + p.shares_count for p in b_posts)
-                + sum(r.likes_count + r.comments_count + r.shares_count for r in b_reels)
-            )
+            b_views = sum(1 for ts in reel_view_ts if b_start <= ts < b_end)
+            b_eng = sum(1 for ts in all_engagement_ts if b_start <= ts < b_end)
             series.append(
                 {
                     'label': b_start.strftime('%b %d'),
@@ -211,8 +264,20 @@ class CreatorAnalyticsView(APIView):
                 }
             )
 
+        # Lifetime top content (explicitly labeled as lifetime totals on each item)
+        all_posts = list(
+            Post.objects.filter(user=request.user, is_deleted=False).order_by(
+                '-likes_count', '-comments_count'
+            )[:10]
+        )
+        all_reels = list(
+            Reel.objects.filter(user=request.user, is_deleted=False).order_by(
+                '-likes_count', '-views_count'
+            )[:10]
+        )
+
         top_items = []
-        for p in posts:
+        for p in all_posts:
             eng = p.likes_count + p.comments_count + p.shares_count
             top_items.append(
                 {
@@ -226,7 +291,7 @@ class CreatorAnalyticsView(APIView):
                     'engagement': eng,
                 }
             )
-        for r in reels:
+        for r in all_reels:
             eng = r.likes_count + r.comments_count + r.shares_count
             top_items.append(
                 {
@@ -246,8 +311,9 @@ class CreatorAnalyticsView(APIView):
             data={
                 'range': range_key,
                 'followers_count': profile.followers_count,
-                'posts_count': len(posts),
-                'reels_count': len(reels),
+                'followers_gained': followers_gained,
+                'posts_count': posts_created,
+                'reels_count': reels_created,
                 'total_likes': total_likes,
                 'total_comments': total_comments,
                 'total_shares': total_shares,

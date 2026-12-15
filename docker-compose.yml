@@ -15,6 +15,26 @@ services:
       timeout: 5s
       retries: 5
 
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: "no"
+    env_file:
+      - ./backend/.env
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-vibe_circle}
+      DB_USER: ${DB_USER:-vibe_user}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - static_data:/app/static
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py collectstatic --noinput"]
+
   backend:
     build:
       context: ./backend
@@ -25,14 +45,19 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-vibe_circle}
+      DB_USER: ${DB_USER:-vibe_user}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     volumes:
       - media_data:/app/media
       - static_data:/app/static
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
 
   frontend:
     build:
