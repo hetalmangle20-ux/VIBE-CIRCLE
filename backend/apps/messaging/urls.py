@@ -11,7 +11,9 @@ from apps.messaging.views import (
     MessageReactionView,
     MessageReadView,
     MessageSearchView,
+    OwnEncryptionKeyView,
     UnreadCountView,
+    UserPublicKeyView,
 )
 
 urlpatterns = [
@@ -26,4 +28,6 @@ urlpatterns = [
     path('messages/<uuid:message_id>/reactions/', MessageReactionView.as_view(), name='messaging-message-reactions'),
     path('messages/<uuid:message_id>/read/', MessageReadView.as_view(), name='messaging-message-read'),
     path('unread-count/', UnreadCountView.as_view(), name='messaging-unread-count'),
+    path('keys/me/', OwnEncryptionKeyView.as_view(), name='messaging-keys-me'),
+    path('keys/<uuid:user_id>/', UserPublicKeyView.as_view(), name='messaging-keys-user'),
 ]

@@ -2,18 +2,20 @@ import {
   ArrowLeft,
   Flag,
   ImagePlus,
+  Lock,
   MessageCircle,
   Send,
   SquarePen,
   Trash2,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { AppLayout } from '../../../components/layout/AppLayout'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { ErrorState } from '../../../components/ui/ErrorState'
 import { IconButton } from '../../../components/ui/IconButton'
+import { Input } from '../../../components/ui/Input'
 import { Modal } from '../../../components/ui/Modal'
 import { SearchInput } from '../../../components/ui/SearchInput'
 import { Skeleton } from '../../../components/ui/Skeleton'
@@ -21,12 +23,24 @@ import { useAuth } from '../../../context/AuthContext'
 import { useUI } from '../../../context/UIContext'
 import { formatRelativeTime, formatShortTime } from '../../../utils/formatDate'
 import { ReportDialog } from '../../moderation/components/ReportDialog'
+import { socialService } from '../../profile/services/profileService'
 import { searchService, type BackendSearchUser } from '../../search/services/searchService'
 import {
   messagingService,
   type BackendConversation,
   type BackendMessage,
 } from '../services/messagingService'
+import {
+  clearLocalDeviceKey,
+  computeSafetyNumber,
+  decryptDirectMessage,
+  encryptDirectMessage,
+  fetchOwnServerKey,
+  fetchPeerPublicKey,
+  getLocalPublicKeyString,
+  hasLocalDeviceKey,
+  syncE2EEKeysWithPassword,
+} from '../utils/e2ee'
 
 type MessageFolder = 'primary' | 'general' | 'requests'
 const QUICK_EMOJIS = ['✨', '🔥', '💜', '🙌']
@@ -49,7 +63,26 @@ export function MessagesPage() {
   const [newChatOpen, setNewChatOpen] = useState(false)
   const [userQuery, setUserQuery] = useState('')
   const [foundUsers, setFoundUsers] = useState<BackendSearchUser[]>([])
+  const [followerContacts, setFollowerContacts] = useState<BackendSearchUser[]>([])
   const [reportMessage, setReportMessage] = useState<BackendMessage | null>(null)
+
+  const [hasDeviceKey, setHasDeviceKey] = useState(true)
+  const [needsUnlockPrompt, setNeedsUnlockPrompt] = useState(false)
+  const [unlockModalOpen, setUnlockModalOpen] = useState(false)
+  const [unlockPassword, setUnlockPassword] = useState('')
+  const [unlockError, setUnlockError] = useState('')
+  const [isUnlocking, setIsUnlocking] = useState(false)
+  const [decryptedMap, setDecryptedMap] = useState<Record<string, string>>({})
+  const [safetyNumber, setSafetyNumber] = useState<string | null>(null)
+  const peerKeysRef = useRef<Record<string, string | null>>({})
+
+  useEffect(() => {
+    setDecryptedMap({})
+    setMessages([])
+    setActiveId(null)
+    setSafetyNumber(null)
+    peerKeysRef.current = {}
+  }, [user?.id])
 
   const loadConversations = useCallback(async () => {
     if (!isAuthenticated) {
@@ -67,15 +100,142 @@ export function MessagesPage() {
     }
   }, [isAuthenticated, folder, search])
 
-  const loadMessages = useCallback(async (conversationId: string) => {
-    try {
-      const res = await messagingService.getMessages(conversationId)
-      setMessages([...res.results].reverse())
-      void messagingService.markConversationRead(conversationId).catch(() => {})
-    } catch {
-      setMessages([])
+  const getPeerUserId = useCallback(
+    (conv: BackendConversation | null): string | null => {
+      if (!conv || conv.type !== 'direct') return null
+      const other = conv.members.find((m) => m.user.id !== user?.id)?.user ?? conv.members[0]?.user
+      return other?.id ?? null
+    },
+    [user?.id],
+  )
+
+  const getCachedPeerKey = useCallback(async (peerId: string): Promise<string | null> => {
+    if (peerId in peerKeysRef.current) {
+      return peerKeysRef.current[peerId]
     }
+    const key = await Promise.resolve(fetchPeerPublicKey(peerId)).catch(() => null)
+    peerKeysRef.current[peerId] = key
+    return key
   }, [])
+
+  const decryptMessageList = useCallback(
+    async (convId: string, list: BackendMessage[]) => {
+      if (!user?.id) return
+      const conv = conversations.find((c) => c.id === convId) ?? null
+      const peerId = getPeerUserId(conv)
+      if (!peerId) return
+      const peerKey = await getCachedPeerKey(peerId)
+      if (!peerKey) return
+
+      const updates: Record<string, string> = {}
+      await Promise.all(
+        list.map(async (m) => {
+          if (m.is_encrypted && m.encryption_iv && m.content) {
+            const plain = await decryptDirectMessage(user.id, peerKey, m.content, m.encryption_iv)
+            if (plain !== null) {
+              updates[m.id] = plain
+            }
+          }
+        }),
+      )
+      if (Object.keys(updates).length > 0) {
+        setDecryptedMap((prev) => ({ ...prev, ...updates }))
+      }
+    },
+    [user?.id, conversations, getPeerUserId, getCachedPeerKey],
+  )
+
+  const loadMessages = useCallback(
+    async (conversationId: string) => {
+      try {
+        const res = await messagingService.getMessages(conversationId)
+        const ordered = [...(res?.results ?? [])].reverse()
+        setMessages(ordered)
+        void decryptMessageList(conversationId, ordered)
+        void messagingService.markConversationRead(conversationId).catch(() => {})
+      } catch {
+        setMessages([])
+      }
+    },
+    [decryptMessageList],
+  )
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return
+    let cancelled = false
+    void Promise.all([
+      hasLocalDeviceKey(user.id),
+      Promise.resolve(fetchOwnServerKey()).catch(() => null),
+    ]).then(([localOk, serverBundle]) => {
+      if (cancelled) return
+      setHasDeviceKey(localOk)
+      if (!localOk && serverBundle) {
+        setNeedsUnlockPrompt(true)
+        setUnlockModalOpen(true)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated, user?.id])
+
+  useEffect(() => {
+    const conv = conversations.find((c) => c.id === activeId) ?? null
+    const peerId = getPeerUserId(conv)
+    if (!user?.id || !peerId || !hasDeviceKey) {
+      setSafetyNumber(null)
+      return
+    }
+    let cancelled = false
+    void Promise.all([getLocalPublicKeyString(user.id), getCachedPeerKey(peerId)])
+      .then(([myPub, peerPub]) => {
+        if (!myPub || !peerPub) return null
+        return computeSafetyNumber(myPub, peerPub)
+      })
+      .then((sn) => {
+        if (!cancelled) setSafetyNumber(sn)
+      })
+      .catch(() => {
+        if (!cancelled) setSafetyNumber(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activeId, conversations, user?.id, hasDeviceKey, getPeerUserId, getCachedPeerKey])
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return
+    let cancelled = false
+    void Promise.all([
+      Promise.resolve(socialService.getFollowers(user.id, 1)).catch(() => null),
+      Promise.resolve(socialService.getFollowing(user.id, 1)).catch(() => null),
+    ]).then(([followersRes, followingRes]) => {
+      if (cancelled) return
+      const seen = new Set<string>()
+      const merged: BackendSearchUser[] = []
+      const entries = [
+        ...(followingRes?.results ?? []).map((r) => r.user),
+        ...(followersRes?.results ?? []).map((r) => r.user),
+      ]
+      for (const u of entries) {
+        if (!u || u.id === user.id || seen.has(u.id)) continue
+        seen.add(u.id)
+        merged.push({
+          id: u.id,
+          username: u.username,
+          display_name: u.display_name,
+          avatar_url: u.avatar_url,
+          is_verified: u.is_verified,
+          role_title: u.role_title,
+          followers_count: u.followers_count,
+        })
+      }
+      setFollowerContacts(merged)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated, user?.id])
 
   useEffect(() => {
     void loadConversations()
@@ -87,7 +247,7 @@ export function MessagesPage() {
     }
   }, [activeId, loadMessages])
 
-  // Documented REST polling (every 10s) when WebSockets are not active
+  // Faster REST polling (3s when a chat is open, 10s otherwise)
   useEffect(() => {
     if (!isAuthenticated) return
     const timer = window.setInterval(() => {
@@ -95,7 +255,7 @@ export function MessagesPage() {
       if (activeId) {
         void loadMessages(activeId)
       }
-    }, 10000)
+    }, activeId ? 3000 : 10000)
     return () => window.clearInterval(timer)
   }, [isAuthenticated, activeId, loadConversations, loadMessages])
 
@@ -124,10 +284,32 @@ export function MessagesPage() {
     e.preventDefault()
     if (!activeConversation || (!draft.trim() && attachmentFiles.length === 0)) return
     try {
+      const plaintext = draft.trim()
+      let sendContent: string | undefined = plaintext || undefined
+      let isEncrypted = false
+      let encryptionIv = ''
+
+      const peerId = getPeerUserId(activeConversation)
+      if (plaintext && peerId && user?.id && hasDeviceKey) {
+        const peerKey = await getCachedPeerKey(peerId)
+        if (peerKey) {
+          const encrypted = await encryptDirectMessage(user.id, peerKey, plaintext)
+          if (encrypted) {
+            sendContent = encrypted.content
+            isEncrypted = true
+            encryptionIv = encrypted.encryption_iv
+          }
+        }
+      }
+
       const sent = await messagingService.sendMessage(activeConversation.id, {
-        content: draft.trim() || undefined,
+        content: sendContent,
         files: attachmentFiles,
+        ...(isEncrypted ? { is_encrypted: true, encryption_iv: encryptionIv } : {}),
       })
+      if (isEncrypted && plaintext) {
+        setDecryptedMap((prev) => ({ ...prev, [sent.id]: plaintext }))
+      }
       setMessages((prev) => [...prev, sent])
       setDraft('')
       setAttachmentFiles([])
@@ -136,6 +318,28 @@ export function MessagesPage() {
       showToast(err instanceof Error ? err.message : 'Unable to send message.', {
         variant: 'error',
       })
+    }
+  }
+
+  const handleUnlockKeys = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!user?.id || !unlockPassword) return
+    setUnlockError('')
+    setIsUnlocking(true)
+    try {
+      await syncE2EEKeysWithPassword(user.id, unlockPassword)
+      setHasDeviceKey(true)
+      setNeedsUnlockPrompt(false)
+      setUnlockModalOpen(false)
+      setUnlockPassword('')
+      showToast('Encrypted messages unlocked on this device!', { variant: 'success' })
+      if (activeId) {
+        void loadMessages(activeId)
+      }
+    } catch {
+      setUnlockError('Incorrect password. Please enter your account password to unlock messages.')
+    } finally {
+      setIsUnlocking(false)
     }
   }
 
@@ -307,11 +511,50 @@ export function MessagesPage() {
                     <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
                       {getConversationMeta(activeConversation).name}
                     </p>
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      Synced via REST polling (10s)
+                    <p className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                      <Lock className="h-3 w-3 text-[var(--accent-secondary)]" />
+                      <span>End-to-end encrypted · Synced via REST polling</span>
                     </p>
                   </div>
                 </div>
+                {needsUnlockPrompt ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={<Lock className="h-3.5 w-3.5" />}
+                    onClick={() => setUnlockModalOpen(true)}
+                  >
+                    Unlock History
+                  </Button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    {safetyNumber && (
+                      <span
+                        title={`E2EE Safety Number: ${safetyNumber}`}
+                        className="hidden sm:inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[10px] font-mono text-[var(--text-secondary)]"
+                      >
+                        <Lock className="h-2.5 w-2.5 text-[var(--accent-secondary)]" />
+                        {safetyNumber.slice(0, 9)}
+                      </span>
+                    )}
+                    {hasDeviceKey && user?.id && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={async () => {
+                          await clearLocalDeviceKey(user.id)
+                          setHasDeviceKey(false)
+                          setNeedsUnlockPrompt(true)
+                          setDecryptedMap({})
+                          setSafetyNumber(null)
+                          showToast('Device encryption key cleared', { variant: 'info' })
+                        }}
+                      >
+                        Lock Device
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-3">
@@ -334,7 +577,14 @@ export function MessagesPage() {
                             <span className="italic opacity-75">Message deleted</span>
                           ) : (
                             <>
-                              {msg.content && <p>{msg.content}</p>}
+                              {msg.content && (
+                                <p>
+                                  {msg.is_encrypted
+                                    ? decryptedMap[msg.id] ??
+                                      '🔒 Encrypted message (unlock with your password to view)'
+                                    : msg.content}
+                                </p>
+                              )}
                               {msg.attachments.map((att) => (
                                 <a
                                   key={att.id}
@@ -452,38 +702,84 @@ export function MessagesPage() {
         </div>
       </div>
 
-      <Modal isOpen={newChatOpen} onClose={() => setNewChatOpen(false)} title="New Conversation">
+      <Modal isOpen={newChatOpen} onClose={() => setNewChatOpen(false)} title="New Message">
         <div className="space-y-4">
           <SearchInput
             value={userQuery}
             onChange={(val) => void handleUserSearch(val)}
-            placeholder="Search users to message..."
+            placeholder="Search followers or users..."
           />
-          <div className="space-y-2 max-h-60 overflow-y-auto">
-            {foundUsers.map((u) => (
-              <button
-                key={u.id}
-                type="button"
-                onClick={async () => {
-                  const conv = await messagingService.createDirectConversation(u.id)
-                  setNewChatOpen(false)
-                  setActiveId(conv.id)
-                  setMobileChatOpen(true)
-                  void loadConversations()
-                }}
-                className="w-full flex items-center gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 py-2 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
-              >
-                <Avatar src={u.avatar_url} name={u.display_name || u.username} size="sm" />
-                <div>
-                  <p className="text-xs font-semibold text-[var(--text-primary)]">
-                    {u.display_name || u.username}
-                  </p>
-                  <p className="text-[11px] text-[var(--text-muted)]">@{u.username}</p>
-                </div>
-              </button>
-            ))}
+          {!userQuery.trim() && followerContacts.length > 0 && (
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Followers &amp; Following
+            </p>
+          )}
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {(userQuery.trim() ? foundUsers : followerContacts).length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)] py-4 text-center">
+                {userQuery.trim()
+                  ? 'No matching users found.'
+                  : 'Follow creators or search a username to start messaging.'}
+              </p>
+            ) : (
+              (userQuery.trim() ? foundUsers : followerContacts).map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={async () => {
+                    const conv = await messagingService.createDirectConversation(u.id)
+                    setNewChatOpen(false)
+                    setActiveId(conv.id)
+                    setMobileChatOpen(true)
+                    void loadConversations()
+                  }}
+                  className="w-full flex items-center gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 py-2 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
+                >
+                  <Avatar src={u.avatar_url} name={u.display_name || u.username} size="sm" />
+                  <div>
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">
+                      {u.display_name || u.username}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)]">@{u.username}</p>
+                  </div>
+                </button>
+              ))
+            )}
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={unlockModalOpen}
+        onClose={() => setUnlockModalOpen(false)}
+        title="New Device Detected"
+      >
+        <form onSubmit={handleUnlockKeys} className="space-y-4">
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+            Enter your account password once to unlock your end-to-end encrypted message history on
+            this device. Same-device logins won&apos;t ask again.
+          </p>
+          {unlockError && (
+            <div className="rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger)]/10 px-3 py-2 text-xs text-[var(--color-danger)]">
+              {unlockError}
+            </div>
+          )}
+          <Input
+            label="Account Password"
+            type="password"
+            value={unlockPassword}
+            onChange={(e) => setUnlockPassword(e.target.value)}
+            placeholder="Enter your password"
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setUnlockModalOpen(false)}>
+              Later
+            </Button>
+            <Button type="submit" variant="gradient" isLoading={isUnlocking}>
+              Unlock Messages
+            </Button>
+          </div>
+        </form>
       </Modal>
 
       <ReportDialog

@@ -15,8 +15,8 @@ export function LoginPage() {
   const location = useLocation()
   const redirectTo = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/'
 
-  const [email, setEmail] = useState('alex.rivera@vibecircle.app')
-  const [password, setPassword] = useState('vibecircle123')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -47,7 +47,7 @@ export function LoginPage() {
   return (
     <AuthLayout
       title="Welcome back"
-      subtitle="Sign in to your creator account (demo credentials prefilled)."
+      subtitle="Sign in to your VIBE-CIRCLE account."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (

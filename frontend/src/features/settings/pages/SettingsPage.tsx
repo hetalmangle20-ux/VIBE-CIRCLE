@@ -15,6 +15,7 @@ import { useAuth } from '../../../context/AuthContext'
 import { useTheme } from '../../../context/ThemeContext'
 import { useUI } from '../../../context/UIContext'
 import { apiClient } from '../../../services/api/apiClient'
+import { rewrapE2EEKeyWithNewPassword } from '../../messages/utils/e2ee'
 import type { ThemePreset } from '../../../types/common'
 import { AccountSafetyBanner } from '../../moderation/components/AccountSafetyBanner'
 import { MyReportsSection } from '../../moderation/components/MyReportsSection'
@@ -170,6 +171,11 @@ export function SettingsPage() {
         new_password: passwords.next,
         confirm_password: passwords.confirm,
       })
+      if (user?.id) {
+        await rewrapE2EEKeyWithNewPassword(user.id, passwords.current, passwords.next).catch(
+          () => {},
+        )
+      }
       setPasswords({ current: '', next: '', confirm: '' })
       showToast('Password updated', { variant: 'success' })
     } catch (err) {

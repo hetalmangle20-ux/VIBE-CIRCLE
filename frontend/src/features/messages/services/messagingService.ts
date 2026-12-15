@@ -50,6 +50,8 @@ export interface BackendMessage {
   } | null
   content: string
   message_type: string
+  is_encrypted?: boolean
+  encryption_iv?: string
   is_edited: boolean
   is_deleted_for_everyone: boolean
   attachments: BackendMessageAttachment[]
@@ -107,13 +109,22 @@ export const messagingService = {
 
   sendMessage: (
     conversationId: string,
-    payload: { content?: string; files?: File[]; replyTo?: string; clientMsgId?: string },
+    payload: {
+      content?: string
+      files?: File[]
+      replyTo?: string
+      clientMsgId?: string
+      is_encrypted?: boolean
+      encryption_iv?: string
+    },
   ) => {
     if (payload.files && payload.files.length > 0) {
       const form = new FormData()
       if (payload.content) form.append('content', payload.content)
       if (payload.replyTo) form.append('reply_to', payload.replyTo)
       if (payload.clientMsgId) form.append('client_msg_id', payload.clientMsgId)
+      if (payload.is_encrypted) form.append('is_encrypted', 'true')
+      if (payload.encryption_iv) form.append('encryption_iv', payload.encryption_iv)
       payload.files.forEach((f) => form.append('attachments', f))
       return apiClient.post<BackendMessage>(
         `/messaging/conversations/${conversationId}/messages/`,
@@ -126,6 +137,8 @@ export const messagingService = {
         content: payload.content ?? '',
         reply_to: payload.replyTo ?? null,
         client_msg_id: payload.clientMsgId,
+        is_encrypted: Boolean(payload.is_encrypted),
+        encryption_iv: payload.encryption_iv ?? '',
       },
     )
   },

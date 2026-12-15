@@ -136,6 +136,8 @@ class Message(BaseModel):
     content = models.TextField(blank=True, default='')
     message_type = models.CharField(max_length=12, choices=TYPE_CHOICES, default=TYPE_TEXT)
     client_msg_id = models.CharField(max_length=64, blank=True, default='', db_index=True)
+    is_encrypted = models.BooleanField(default=False)
+    encryption_iv = models.CharField(max_length=64, blank=True, default='')
 
     is_edited = models.BooleanField(default=False)
     edited_at = models.DateTimeField(null=True, blank=True)
@@ -269,3 +271,23 @@ class MessageDeletion(BaseModel):
 
     def __str__(self) -> str:
         return f'MessageDeletion(msg={self.message_id}, user={self.user_id})'
+
+
+class UserEncryptionKey(BaseModel):
+    """Stores a user's public ECDH key and password-wrapped private key for E2EE messaging."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='encryption_key',
+    )
+    public_key = models.TextField()
+    encrypted_private_key = models.TextField()
+    key_salt = models.CharField(max_length=64)
+    key_iv = models.CharField(max_length=64)
+
+    class Meta:
+        db_table = 'messaging_user_encryption_key'
+
+    def __str__(self) -> str:
+        return f'UserEncryptionKey(user={self.user_id})'

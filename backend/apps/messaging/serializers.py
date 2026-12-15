@@ -1,4 +1,8 @@
 from django.contrib.auth import get_user_model
+import base64
+import binascii
+import json
+
 from rest_framework import serializers
 
 from apps.messaging.models import (
@@ -8,6 +12,7 @@ from apps.messaging.models import (
     MessageAttachment,
     MessageReaction,
     MessageRead,
+    UserEncryptionKey,
 )
 from apps.messaging.selectors import compute_unread_count_for_member
 
@@ -78,7 +83,16 @@ class ReplyPreviewSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Message
-        fields = ['id', 'sender_id', 'sender_username', 'content', 'message_type', 'is_deleted_for_everyone']
+        fields = [
+            'id',
+            'sender_id',
+            'sender_username',
+            'content',
+            'message_type',
+            'is_encrypted',
+            'encryption_iv',
+            'is_deleted_for_everyone',
+        ]
 
 
 class MessageSerializer(serializers.ModelSerializer):
@@ -99,6 +113,8 @@ class MessageSerializer(serializers.ModelSerializer):
             'reply_to',
             'content',
             'message_type',
+            'is_encrypted',
+            'encryption_iv',
             'is_edited',
             'edited_at',
             'is_deleted_for_everyone',
@@ -198,6 +214,8 @@ class SendMessageSerializer(serializers.Serializer):
     content = serializers.CharField(max_length=5000, required=False, allow_blank=True, default='')
     reply_to = serializers.UUIDField(required=False, allow_null=True)
     client_msg_id = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
+    is_encrypted = serializers.BooleanField(required=False, default=False)
+    encryption_iv = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
     attachments = serializers.ListField(
         child=serializers.FileField(),
         required=False,
@@ -215,3 +233,69 @@ class ToggleReactionSerializer(serializers.Serializer):
     """Validates toggling an emoji reaction on a message."""
 
     emoji = serializers.CharField(max_length=16)
+
+
+def _decode_b64_bytes(value: str, field_name: str) -> bytes:
+    try:
+        return base64.b64decode(value.strip(), validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise serializers.ValidationError(f'{field_name} must be valid base64.') from exc
+
+
+class UserEncryptionKeySerializer(serializers.ModelSerializer):
+    """Serializes and validates the user's public key and password-wrapped private key backup."""
+
+    confirm_key_reset = serializers.BooleanField(required=False, default=False, write_only=True)
+
+    class Meta:
+        model = UserEncryptionKey
+        fields = [
+            'public_key',
+            'encrypted_private_key',
+            'key_salt',
+            'key_iv',
+            'confirm_key_reset',
+            'updated_at',
+        ]
+        read_only_fields = ['updated_at']
+
+    def validate_public_key(self, value: str) -> str:
+        try:
+            jwk = json.loads(value)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise serializers.ValidationError('public_key must be valid JSON JWK.') from exc
+        if not isinstance(jwk, dict):
+            raise serializers.ValidationError('public_key must be a JSON object.')
+        if 'd' in jwk:
+            raise serializers.ValidationError('public_key must not contain private key material.')
+        if jwk.get('kty') != 'EC' or jwk.get('crv') != 'P-256' or not jwk.get('x') or not jwk.get('y'):
+            raise serializers.ValidationError('public_key must be an ECDH P-256 JWK.')
+        return value
+
+    def validate_encrypted_private_key(self, value: str) -> str:
+        raw = _decode_b64_bytes(value, 'encrypted_private_key')
+        if len(raw) < 32:
+            raise serializers.ValidationError('encrypted_private_key is too short.')
+        return value.strip()
+
+    def validate_key_salt(self, value: str) -> str:
+        raw = _decode_b64_bytes(value, 'key_salt')
+        if len(raw) < 16:
+            raise serializers.ValidationError('key_salt must be at least 16 bytes.')
+        return value.strip()
+
+    def validate_key_iv(self, value: str) -> str:
+        raw = _decode_b64_bytes(value, 'key_iv')
+        if len(raw) != 12:
+            raise serializers.ValidationError('key_iv must be 12 bytes (96-bit AES-GCM IV).')
+        return value.strip()
+
+
+class UserPublicKeySerializer(serializers.ModelSerializer):
+    """Exposes only a user's public ECDH key for peer-to-peer encryption."""
+
+    user_id = serializers.UUIDField(source='user.id', read_only=True)
+
+    class Meta:
+        model = UserEncryptionKey
+        fields = ['user_id', 'public_key']

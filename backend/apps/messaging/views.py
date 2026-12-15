@@ -28,6 +28,8 @@ from apps.messaging.serializers import (
     SendMessageSerializer,
     ToggleReactionSerializer,
     UpdateConversationSerializer,
+    UserEncryptionKeySerializer,
+    UserPublicKeySerializer,
 )
 from apps.messaging.services import (
     add_group_members,
@@ -231,6 +233,8 @@ class ConversationMessagesView(APIView):
             reply_to_id=data.get('reply_to'),
             attachments=files,
             client_msg_id=data.get('client_msg_id', ''),
+            is_encrypted=data.get('is_encrypted', False),
+            encryption_iv=data.get('encryption_iv', ''),
         )
         return success_response(
             data=MessageSerializer(message).data,
@@ -361,4 +365,87 @@ class UnreadCountView(APIView):
         return success_response(
             data={'unread_count': total},
             message='Unread count retrieved successfully.',
+        )
+
+
+class OwnEncryptionKeyView(APIView):
+    """Retrieve or save the authenticated user's E2EE key bundle."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: UserEncryptionKeySerializer}, tags=['Messaging'])
+    def get(self, request):
+        from apps.messaging.models import UserEncryptionKey
+
+        key_obj = UserEncryptionKey.objects.filter(user=request.user).first()
+        if key_obj is None:
+            return success_response(
+                data=None,
+                message='No encryption key configured yet.',
+            )
+        return success_response(
+            data=UserEncryptionKeySerializer(key_obj).data,
+            message='Encryption key retrieved successfully.',
+        )
+
+    @extend_schema(
+        request=UserEncryptionKeySerializer,
+        responses={200: UserEncryptionKeySerializer},
+        tags=['Messaging'],
+    )
+    def post(self, request):
+        return self.put(request)
+
+    @extend_schema(
+        request=UserEncryptionKeySerializer,
+        responses={200: UserEncryptionKeySerializer},
+        tags=['Messaging'],
+    )
+    def put(self, request):
+        from rest_framework.exceptions import ValidationError
+        from apps.messaging.models import UserEncryptionKey
+
+        serializer = UserEncryptionKeySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated = dict(serializer.validated_data)
+        confirm_key_reset = validated.pop('confirm_key_reset', False)
+
+        existing = UserEncryptionKey.objects.filter(user=request.user).first()
+        if existing and existing.public_key != validated['public_key'] and not confirm_key_reset:
+            raise ValidationError(
+                {
+                    'public_key': [
+                        'Replacing an existing public key requires confirm_key_reset=true.'
+                    ]
+                }
+            )
+
+        key_obj, _ = UserEncryptionKey.objects.update_or_create(
+            user=request.user,
+            defaults=validated,
+        )
+        return success_response(
+            data=UserEncryptionKeySerializer(key_obj).data,
+            message='Encryption key saved successfully.',
+        )
+
+
+class UserPublicKeyView(APIView):
+    """Retrieve another user's public ECDH key for E2EE messaging."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: UserPublicKeySerializer}, tags=['Messaging'])
+    def get(self, request, user_id):
+        from apps.messaging.models import UserEncryptionKey
+
+        key_obj = UserEncryptionKey.objects.select_related('user').filter(user_id=user_id).first()
+        if key_obj is None:
+            return success_response(
+                data=None,
+                message='User has not initialized encryption keys yet.',
+            )
+        return success_response(
+            data=UserPublicKeySerializer(key_obj).data,
+            message='Public key retrieved successfully.',
         )

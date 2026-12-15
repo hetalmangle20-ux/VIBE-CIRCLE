@@ -101,6 +101,7 @@ def search_user_messages(*, user, query: str):
         Message.objects.filter(
             conversation_id__in=conv_ids,
             is_deleted_for_everyone=False,
+            is_encrypted=False,
             content__icontains=query.strip(),
         )
         .exclude(id__in=deleted_ids)

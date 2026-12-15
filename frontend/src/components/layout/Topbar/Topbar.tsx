@@ -1,8 +1,11 @@
 import { Bell, LogOut, Menu, MessageCircle, Plus, Settings, User } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import logoIcon from '../../../assets/images/vibe-circle-icon-128.png'
 import { useAuth } from '../../../context/AuthContext'
 import { useUI } from '../../../context/UIContext'
+import { messagingService } from '../../../features/messages/services/messagingService'
+import { notificationService } from '../../../features/notifications/services/notificationService'
 import { Avatar } from '../../ui/Avatar'
 import { Dropdown, type DropdownItem } from '../../ui/Dropdown'
 import { IconButton } from '../../ui/IconButton'
@@ -13,9 +16,45 @@ interface TopbarProps {
 }
 
 export function Topbar({ title, mobileOnly = false }: TopbarProps) {
-  const { user, logout } = useAuth()
+  const { user, isAuthenticated, logout } = useAuth()
   const { setMobileDrawerOpen, showToast } = useUI()
   const navigate = useNavigate()
+  const [unreadMessages, setUnreadMessages] = useState(0)
+  const [unreadNotifications, setUnreadNotifications] = useState(0)
+  const prevUnreadMsgRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+    let cancelled = false
+
+    const pollUnread = () => {
+      void Promise.resolve(messagingService.getUnreadCount())
+        .then((res) => {
+          if (cancelled || !res) return
+          const count = res.unread_count ?? 0
+          if (prevUnreadMsgRef.current !== null && count > prevUnreadMsgRef.current) {
+            showToast('You received a new message', { variant: 'info' })
+          }
+          prevUnreadMsgRef.current = count
+          setUnreadMessages(count)
+        })
+        .catch(() => {})
+
+      void Promise.resolve(notificationService.getUnreadCount())
+        .then((res) => {
+          if (cancelled || !res) return
+          setUnreadNotifications(res.unread_count ?? 0)
+        })
+        .catch(() => {})
+    }
+
+    pollUnread()
+    const timer = window.setInterval(pollUnread, 8000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [isAuthenticated, showToast])
 
   const profileMenuItems: DropdownItem[] = [
     {
@@ -89,11 +128,19 @@ export function Topbar({ title, mobileOnly = false }: TopbarProps) {
         />
         <Link to="/messages" className="relative">
           <IconButton icon={<MessageCircle className="h-5 w-5" />} label="Messages" />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--accent-blue)]" />
+          {unreadMessages > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-blue)] px-1 text-[10px] font-bold text-white">
+              {unreadMessages > 99 ? '99+' : unreadMessages}
+            </span>
+          )}
         </Link>
         <Link to="/notifications" className="relative">
           <IconButton icon={<Bell className="h-5 w-5" />} label="Notifications" />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--accent-pink)]" />
+          {unreadNotifications > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-pink)] px-1 text-[10px] font-bold text-white">
+              {unreadNotifications > 99 ? '99+' : unreadNotifications}
+            </span>
+          )}
         </Link>
 
         {user && (

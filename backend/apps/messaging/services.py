@@ -1,3 +1,5 @@
+import base64
+import binascii
 import logging
 import os
 from urllib.parse import urlparse
@@ -247,16 +249,45 @@ def send_message(
     reply_to_id=None,
     attachments: list | None = None,
     client_msg_id: str = '',
+    is_encrypted: bool = False,
+    encryption_iv: str = '',
 ) -> Message:
     """Send a text and/or attachment message in a conversation."""
     from apps.moderation.enforcement import assert_user_can_message
     assert_user_can_message(sender)
 
     cleaned_content = content.strip()
+    cleaned_iv = encryption_iv.strip() if is_encrypted else ''
     attachments = attachments or []
 
     if not cleaned_content and not attachments:
         raise exceptions.ValidationError({'content': ['Message content or at least one attachment is required.']})
+
+    if is_encrypted:
+        if not cleaned_content:
+            raise exceptions.ValidationError({'content': ['Encrypted message content is required.']})
+        try:
+            cipher_bytes = base64.b64decode(cleaned_content, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise exceptions.ValidationError({'content': ['Encrypted content must be valid base64.']}) from exc
+        if len(cipher_bytes) < 16:
+            raise exceptions.ValidationError({'content': ['Encrypted content is too short to contain an auth tag.']})
+
+        if not cleaned_iv:
+            raise exceptions.ValidationError({'encryption_iv': ['encryption_iv is required for encrypted messages.']})
+        try:
+            iv_bytes = base64.b64decode(cleaned_iv, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise exceptions.ValidationError({'encryption_iv': ['encryption_iv must be valid base64.']}) from exc
+        if len(iv_bytes) != 12:
+            raise exceptions.ValidationError({'encryption_iv': ['encryption_iv must be 12 bytes (96-bit GCM IV).']})
+
+        if Message.objects.filter(
+            conversation=conversation,
+            is_encrypted=True,
+            encryption_iv=cleaned_iv,
+        ).exists():
+            raise exceptions.ValidationError({'encryption_iv': ['Duplicate encryption_iv is not permitted.']})
 
     if conversation.type == Conversation.TYPE_DIRECT:
         other_member = (
@@ -302,6 +333,8 @@ def send_message(
         content=cleaned_content,
         message_type=msg_type,
         client_msg_id=client_msg_id,
+        is_encrypted=is_encrypted,
+        encryption_iv=cleaned_iv,
     )
 
     storage = get_media_storage()
@@ -323,7 +356,10 @@ def send_message(
         MessageAttachment.objects.bulk_create(attachment_objs)
 
     now = timezone.now()
-    preview = cleaned_content[:250] if cleaned_content else f'[{msg_type.capitalize()} attachment]'
+    if is_encrypted:
+        preview = 'Encrypted message'
+    else:
+        preview = cleaned_content[:250] if cleaned_content else f'[{msg_type.capitalize()} attachment]'
     conversation.last_message_at = now
     conversation.last_message_preview = preview
     conversation.save(update_fields=['last_message_at', 'last_message_preview', 'updated_at'])
@@ -379,7 +415,18 @@ def delete_message(*, message: Message, actor, scope: str = 'me') -> None:
         message.is_deleted_for_everyone = True
         message.deleted_at = timezone.now()
         message.content = ''
-        message.save(update_fields=['is_deleted_for_everyone', 'deleted_at', 'content', 'updated_at'])
+        message.is_encrypted = False
+        message.encryption_iv = ''
+        message.save(
+            update_fields=[
+                'is_deleted_for_everyone',
+                'deleted_at',
+                'content',
+                'is_encrypted',
+                'encryption_iv',
+                'updated_at',
+            ]
+        )
         return
 
     MessageDeletion.objects.get_or_create(message=message, user=actor)

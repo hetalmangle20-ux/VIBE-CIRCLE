@@ -16,6 +16,7 @@ import {
   type AuthTokens,
 } from '../services/api/apiClient'
 import { storage } from '../services/storage/localStorage'
+import { syncE2EEKeysWithPassword } from '../features/messages/utils/e2ee'
 import type { AuthUser } from '../types/user'
 import { STORAGE_KEYS } from '../utils/constants'
 
@@ -154,6 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const mapped = mapBackendUser(data.user)
     setUser(mapped)
     storage.set(STORAGE_KEYS.AUTH_USER, mapped)
+    await syncE2EEKeysWithPassword(mapped.id, password).catch(() => {})
   }, [])
 
   const register = useCallback(
