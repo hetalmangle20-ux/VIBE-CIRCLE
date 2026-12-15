@@ -147,7 +147,7 @@ export async function syncE2EEKeysWithPassword(userId: string, password: string)
   const keyPair = await window.crypto.subtle.generateKey(
     { name: 'ECDH', namedCurve: 'P-256' },
     true,
-    ['deriveKey'],
+    ['deriveKey', 'deriveBits'],
   )
   const publicKeyJwk = await window.crypto.subtle.exportKey('jwk', keyPair.publicKey)
   const privateKeyJwk = await window.crypto.subtle.exportKey('jwk', keyPair.privateKey)
@@ -250,25 +250,25 @@ export async function computeSafetyNumber(
   }
 }
 
-async function deriveSharedAesKey(
+async function deriveLegacySharedAesKey(
   myPrivateKeyJwk: JsonWebKey,
   peerPublicKeyStr: string,
 ): Promise<CryptoKey> {
-  const myPrivateKey = await window.crypto.subtle.importKey(
+  const myPrivateKey = await globalThis.crypto.subtle.importKey(
     'jwk',
     myPrivateKeyJwk,
     { name: 'ECDH', namedCurve: 'P-256' },
     false,
     ['deriveKey'],
   )
-  const peerPublicKey = await window.crypto.subtle.importKey(
+  const peerPublicKey = await globalThis.crypto.subtle.importKey(
     'jwk',
     JSON.parse(peerPublicKeyStr) as JsonWebKey,
     { name: 'ECDH', namedCurve: 'P-256' },
     false,
     [],
   )
-  return window.crypto.subtle.deriveKey(
+  return globalThis.crypto.subtle.deriveKey(
     { name: 'ECDH', public: peerPublicKey },
     myPrivateKey,
     { name: 'AES-GCM', length: 256 },
@@ -277,18 +277,101 @@ async function deriveSharedAesKey(
   )
 }
 
+async function deriveDirectionalConversationKey(
+  myPrivateKeyJwk: JsonWebKey,
+  peerPublicKeyStr: string,
+  conversationId: string,
+  senderId: string,
+  recipientId: string,
+): Promise<CryptoKey> {
+  const { key_ops: _privOps, ...privJwk } = myPrivateKeyJwk
+  const myPrivateKey = await globalThis.crypto.subtle.importKey(
+    'jwk',
+    privJwk,
+    { name: 'ECDH', namedCurve: 'P-256' },
+    false,
+    ['deriveBits'],
+  )
+  const { key_ops: _pubOps, ...pubJwk } = JSON.parse(peerPublicKeyStr) as JsonWebKey
+  const peerPublicKey = await globalThis.crypto.subtle.importKey(
+    'jwk',
+    pubJwk,
+    { name: 'ECDH', namedCurve: 'P-256' },
+    false,
+    [],
+  )
+  const sharedBits = await globalThis.crypto.subtle.deriveBits(
+    { name: 'ECDH', public: peerPublicKey },
+    myPrivateKey,
+    256,
+  )
+  const hkdfBase = await globalThis.crypto.subtle.importKey(
+    'raw',
+    sharedBits,
+    'HKDF',
+    false,
+    ['deriveKey'],
+  )
+  const enc = new TextEncoder()
+  return globalThis.crypto.subtle.deriveKey(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt: enc.encode(conversationId),
+      info: enc.encode(`VIBE-CIRCLE-E2EE-V2|${senderId}|${recipientId}`),
+    },
+    hkdfBase,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  )
+}
+
+function buildMessageAad(conversationId: string, senderId: string): Uint8Array<ArrayBuffer> {
+  const encoded = new TextEncoder().encode(`${conversationId}|${senderId}`)
+  const buf = new ArrayBuffer(encoded.byteLength)
+  const out = new Uint8Array(buf)
+  out.set(encoded)
+  return out
+}
+
 export async function encryptDirectMessage(
   myUserId: string,
   peerPublicKeyStr: string,
   plaintext: string,
+  context?: { conversationId: string; recipientId: string },
 ): Promise<{ content: string; encryption_iv: string; is_encrypted: boolean } | null> {
   if (!isCryptoSupported()) return null
   const stored = await getStoredKeyPair(myUserId)
   if (!stored) return null
 
-  const aesKey = await deriveSharedAesKey(stored.privateKeyJwk, peerPublicKeyStr)
-  const iv = window.crypto.getRandomValues(new Uint8Array(12))
-  const cipherBuf = await window.crypto.subtle.encrypt(
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12))
+  if (context?.conversationId && context?.recipientId) {
+    const aesKey = await deriveDirectionalConversationKey(
+      stored.privateKeyJwk,
+      peerPublicKeyStr,
+      context.conversationId,
+      myUserId,
+      context.recipientId,
+    )
+    const cipherBuf = await globalThis.crypto.subtle.encrypt(
+      {
+        name: 'AES-GCM',
+        iv,
+        additionalData: buildMessageAad(context.conversationId, myUserId),
+      },
+      aesKey,
+      new TextEncoder().encode(plaintext),
+    )
+    return {
+      content: `v2:${toBase64(cipherBuf)}`,
+      encryption_iv: toBase64(iv),
+      is_encrypted: true,
+    }
+  }
+
+  const aesKey = await deriveLegacySharedAesKey(stored.privateKeyJwk, peerPublicKeyStr)
+  const cipherBuf = await globalThis.crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
     aesKey,
     new TextEncoder().encode(plaintext),
@@ -305,14 +388,35 @@ export async function decryptDirectMessage(
   peerPublicKeyStr: string,
   ciphertextB64: string,
   ivB64: string,
+  context?: { conversationId: string; senderId: string; recipientId: string },
 ): Promise<string | null> {
   if (!isCryptoSupported() || !ciphertextB64 || !ivB64) return null
   const stored = await getStoredKeyPair(myUserId)
   if (!stored) return null
 
   try {
-    const aesKey = await deriveSharedAesKey(stored.privateKeyJwk, peerPublicKeyStr)
-    const plainBuf = await window.crypto.subtle.decrypt(
+    if (ciphertextB64.startsWith('v2:') && context?.conversationId && context?.senderId && context?.recipientId) {
+      const aesKey = await deriveDirectionalConversationKey(
+        stored.privateKeyJwk,
+        peerPublicKeyStr,
+        context.conversationId,
+        context.senderId,
+        context.recipientId,
+      )
+      const plainBuf = await globalThis.crypto.subtle.decrypt(
+        {
+          name: 'AES-GCM',
+          iv: fromBase64(ivB64),
+          additionalData: buildMessageAad(context.conversationId, context.senderId),
+        },
+        aesKey,
+        fromBase64(ciphertextB64.slice(3)),
+      )
+      return new TextDecoder().decode(plainBuf)
+    }
+
+    const aesKey = await deriveLegacySharedAesKey(stored.privateKeyJwk, peerPublicKeyStr)
+    const plainBuf = await globalThis.crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: fromBase64(ivB64) },
       aesKey,
       fromBase64(ciphertextB64),

@@ -227,6 +227,23 @@ class E2EESecurityTests(APITestCase):
         self.assertEqual(search_resp.status_code, status.HTTP_200_OK)
         self.assertEqual(len(search_resp.data['data']['results']), 0)
 
+        # Editing an encrypted message requires a fresh unique IV and preserves is_encrypted=True
+        self.client.force_authenticate(user=self.alice)
+        msg_id = ok_resp.data['data']['id']
+        detail_url = reverse('messaging-message-detail', args=[msg_id])
+        bad_edit = self.client.patch(detail_url, {'content': _b64(32), 'encryption_iv': iv}, format='json')
+        self.assertEqual(bad_edit.status_code, status.HTTP_400_BAD_REQUEST)
+
+        fresh_iv = _b64(12)
+        ok_edit = self.client.patch(
+            detail_url,
+            {'content': f'v2:{_b64(32)}', 'encryption_iv': fresh_iv},
+            format='json',
+        )
+        self.assertEqual(ok_edit.status_code, status.HTTP_200_OK)
+        self.assertTrue(ok_edit.data['data']['is_encrypted'])
+        self.assertEqual(ok_edit.data['data']['encryption_iv'], fresh_iv)
+
     def test_cross_user_and_removed_member_access_blocked(self):
         conv = create_group_conversation(
             creator=self.alice,

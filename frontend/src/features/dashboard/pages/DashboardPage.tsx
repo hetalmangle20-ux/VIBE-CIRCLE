@@ -1,5 +1,5 @@
 import { ChevronRight, CreditCard, Eye, Heart, Plus, Sparkles, TrendingUp, Users } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Area,
@@ -18,19 +18,77 @@ import { StatCard } from '../../../components/shared/StatCard'
 import { Badge } from '../../../components/ui/Badge'
 import { Card } from '../../../components/ui/Card'
 import { Select } from '../../../components/ui/Select'
-import { ANALYTICS_BY_RANGE, TOP_CONTENT, type DateRangeOption } from '../data/mockAnalytics'
+import { Skeleton } from '../../../components/ui/Skeleton'
+import { apiClient } from '../../../services/api/apiClient'
+import { formatCompactNumber } from '../../../utils/formatNumber'
 
+type DateRangeOption = '7d' | '30d' | '90d'
 type DashboardTab = 'insights' | 'tools'
+
+interface AnalyticsSeriesPoint {
+  label: string
+  views: number
+  engagement: number
+}
+
+interface TopContentRow {
+  id: string
+  title: string
+  type: 'Post' | 'Reel'
+  views: number | null
+  likes: number
+  comments: number
+  shares: number
+  engagement: number
+}
+
+interface CreatorAnalyticsResponse {
+  range: DateRangeOption
+  followers_count: number
+  posts_count: number
+  reels_count: number
+  total_likes: number
+  total_comments: number
+  total_shares: number
+  total_saves: number
+  total_reel_views: number
+  engagement_rate: number | null
+  profile_views: number | null
+  post_reach: number | null
+  series: AnalyticsSeriesPoint[]
+  top_content: TopContentRow[]
+}
 
 export function DashboardPage() {
   const [range, setRange] = useState<DateRangeOption>('7d')
   const [tab, setTab] = useState<DashboardTab>('insights')
-  const data = ANALYTICS_BY_RANGE[range]
+  const [analytics, setAnalytics] = useState<CreatorAnalyticsResponse | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    setIsLoading(true)
+    Promise.resolve(apiClient.get<CreatorAnalyticsResponse>('/profiles/me/analytics/', { params: { range } }))
+      .then((res) => {
+        if (!cancelled) setAnalytics(res)
+      })
+      .catch(() => {
+        if (!cancelled) setAnalytics(null)
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [range])
+
+  const series = analytics?.series ?? []
+  const topContent = analytics?.top_content ?? []
 
   return (
     <AppLayout title="Professional dashboard" hideDesktopHeader>
       <PageContainer maxWidth="wide" className="space-y-6 pt-6">
-        {/* Title + Pill Tabs matching reference */}
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-2xl font-bold text-[var(--text-primary)]">
@@ -73,43 +131,50 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* Main 2-column layout matching reference */}
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-6 items-start">
-          {/* Left Main Column */}
           <div className="space-y-6 min-w-0">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <StatCard
-                label="Total Followers"
-                value={data.followers}
-                change={data.followersChange}
-                icon={<Users className="h-4 w-4" />}
-              />
-              <StatCard
-                label="Total Reach"
-                value={data.reach}
-                change={data.reachChange}
-                icon={<Eye className="h-4 w-4" />}
-              />
-              <StatCard
-                label="Engagement Rate"
-                value={data.engagementRate}
-                change={data.engagementChange}
-                icon={<TrendingUp className="h-4 w-4" />}
-              />
-            </div>
+            {isLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-24 w-full" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <StatCard
+                  label="Total Followers"
+                  value={formatCompactNumber(analytics?.followers_count ?? 0)}
+                  icon={<Users className="h-4 w-4" />}
+                />
+                <StatCard
+                  label="Reels Views"
+                  value={formatCompactNumber(analytics?.total_reel_views ?? 0)}
+                  icon={<Eye className="h-4 w-4" />}
+                />
+                <StatCard
+                  label="Engagement Rate"
+                  value={
+                    analytics?.engagement_rate !== null && analytics?.engagement_rate !== undefined
+                      ? `${analytics.engagement_rate.toFixed(1)}%`
+                      : 'N/A'
+                  }
+                  icon={<TrendingUp className="h-4 w-4" />}
+                />
+              </div>
+            )}
 
             {tab === 'insights' ? (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <Card padding="md" className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                      Audience Reach
+                      Reels Views ({range})
                     </h3>
-                    <Badge variant="violet">Organic</Badge>
+                    <Badge variant="violet">Tracked</Badge>
                   </div>
                   <div className="h-60 w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={data.series}>
+                      <AreaChart data={series}>
                         <defs>
                           <linearGradient id="reachGradient" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="5%" stopColor="#7C3AED" stopOpacity={0.45} />
@@ -130,7 +195,7 @@ export function DashboardPage() {
                         />
                         <Area
                           type="monotone"
-                          dataKey="reach"
+                          dataKey="views"
                           stroke="#A78BFA"
                           strokeWidth={2.5}
                           fill="url(#reachGradient)"
@@ -143,13 +208,13 @@ export function DashboardPage() {
                 <Card padding="md" className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                      Daily Engagement
+                      Content Engagement ({range})
                     </h3>
-                    <Badge variant="pink">Interactions</Badge>
+                    <Badge variant="pink">Likes + Comments + Shares</Badge>
                   </div>
                   <div className="h-60 w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={data.series}>
+                      <BarChart data={series}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#242938" />
                         <XAxis dataKey="label" stroke="#71717A" fontSize={12} />
                         <YAxis stroke="#71717A" fontSize={12} />
@@ -169,48 +234,79 @@ export function DashboardPage() {
                 </Card>
               </div>
             ) : (
-              <Card padding="md" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <StatCard label="Total Likes" value={data.likes} change="+12.3%" icon={<Heart className="h-4 w-4" />} />
-                <StatCard label="Profile Visits" value={data.profileVisits} change="+15.6%" icon={<Users className="h-4 w-4" />} />
+              <Card padding="md" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <StatCard
+                  label="Total Likes"
+                  value={formatCompactNumber(analytics?.total_likes ?? 0)}
+                  icon={<Heart className="h-4 w-4" />}
+                />
+                <StatCard
+                  label="Total Comments"
+                  value={formatCompactNumber(analytics?.total_comments ?? 0)}
+                  icon={<Sparkles className="h-4 w-4" />}
+                />
+                <StatCard
+                  label="Profile Visits"
+                  value="Not tracked"
+                  icon={<Users className="h-4 w-4" />}
+                />
               </Card>
             )}
 
             <Card padding="md" className="space-y-4">
-              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                Top Performing Content
-              </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[var(--border-default)] text-xs text-[var(--text-muted)]">
-                      <th className="pb-3 font-medium">Content</th>
-                      <th className="pb-3 font-medium">Format</th>
-                      <th className="pb-3 font-medium">Reach</th>
-                      <th className="pb-3 font-medium">Likes</th>
-                      <th className="pb-3 font-medium">Engagement</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-subtle)]">
-                    {TOP_CONTENT.map((row) => (
-                      <tr key={row.id} className="hover:bg-[var(--bg-hover)]">
-                        <td className="py-3 font-medium text-[var(--text-primary)]">{row.title}</td>
-                        <td className="py-3">
-                          <Badge variant={row.type === 'Reel' ? 'pink' : 'violet'}>{row.type}</Badge>
-                        </td>
-                        <td className="py-3 text-[var(--text-secondary)]">{row.reach}</td>
-                        <td className="py-3 text-[var(--text-secondary)]">{row.likes}</td>
-                        <td className="py-3 font-semibold text-[var(--color-success)]">
-                          {row.engagement}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Top Performing Content
+                </h3>
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  Post reach &amp; profile visits require dedicated view-tracking models
+                </span>
               </div>
+              {topContent.length === 0 ? (
+                <p className="text-xs text-[var(--text-muted)] py-4">
+                  No posts or reels published in this date range yet.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-[var(--border-default)] text-xs text-[var(--text-muted)]">
+                        <th className="pb-3 font-medium">Content</th>
+                        <th className="pb-3 font-medium">Format</th>
+                        <th className="pb-3 font-medium">Views</th>
+                        <th className="pb-3 font-medium">Likes</th>
+                        <th className="pb-3 font-medium">Engagement</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-subtle)]">
+                      {topContent.map((row) => (
+                        <tr key={row.id} className="hover:bg-[var(--bg-hover)]">
+                          <td className="py-3 font-medium text-[var(--text-primary)] truncate max-w-[240px]">
+                            {row.title}
+                          </td>
+                          <td className="py-3">
+                            <Badge variant={row.type === 'Reel' ? 'pink' : 'violet'}>
+                              {row.type}
+                            </Badge>
+                          </td>
+                          <td className="py-3 text-[var(--text-secondary)]">
+                            {row.views !== null ? formatCompactNumber(row.views) : 'N/A'}
+                          </td>
+                          <td className="py-3 text-[var(--text-secondary)]">
+                            {formatCompactNumber(row.likes)}
+                          </td>
+                          <td className="py-3 font-semibold text-[var(--color-success)]">
+                            {formatCompactNumber(row.engagement)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </Card>
           </div>
 
-          {/* Right Action Column matching reference */}
           <div className="space-y-5">
             <div className="space-y-3">
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -224,10 +320,10 @@ export function DashboardPage() {
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-[var(--text-primary)]">
-                        This reel is getting likes
+                        View your reels performance
                       </p>
                       <p className="text-[11px] text-[var(--text-muted)] truncate">
-                        Share to reach more creators
+                        {formatCompactNumber(analytics?.reels_count ?? 0)} reels published
                       </p>
                     </div>
                   </div>
@@ -257,7 +353,7 @@ export function DashboardPage() {
                   <div className="flex items-center gap-3">
                     <CreditCard className="h-4 w-4 text-[var(--text-secondary)]" />
                     <span className="text-xs font-medium text-[var(--text-primary)]">
-                      Payouts &amp; monetization
+                      Account &amp; security settings
                     </span>
                   </div>
                   <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />

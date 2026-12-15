@@ -5,7 +5,7 @@ async function generateTestKeyPair() {
   const pair = await globalThis.crypto.subtle.generateKey(
     { name: 'ECDH', namedCurve: 'P-256' },
     true,
-    ['deriveKey'],
+    ['deriveKey', 'deriveBits'],
   )
   return {
     pair,
@@ -97,5 +97,68 @@ describe('E2EE Cryptographic Guarantees', () => {
     expect(snAB).toBeTruthy()
     expect(snAB).toBe(snBA)
     expect(snRotated).not.toBe(snAB)
+  })
+
+  it('derives HKDF-SHA-256 directional keys and binds AAD to conversation and sender', async () => {
+    const alice = await generateTestKeyPair()
+    const bob = await generateTestKeyPair()
+    const enc = new TextEncoder()
+
+    const deriveV2 = async (priv: CryptoKey, peerPubStr: string, convId: string, sId: string, rId: string) => {
+      const peerPub = await globalThis.crypto.subtle.importKey(
+        'jwk',
+        JSON.parse(peerPubStr) as JsonWebKey,
+        { name: 'ECDH', namedCurve: 'P-256' },
+        false,
+        [],
+      )
+      const bits = await globalThis.crypto.subtle.deriveBits({ name: 'ECDH', public: peerPub }, priv, 256)
+      const base = await globalThis.crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey'])
+      return globalThis.crypto.subtle.deriveKey(
+        {
+          name: 'HKDF',
+          hash: 'SHA-256',
+          salt: enc.encode(convId),
+          info: enc.encode(`VIBE-CIRCLE-E2EE-V2|${sId}|${rId}`),
+        },
+        base,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt'],
+      )
+    }
+
+    const sendKey = await deriveV2(alice.pair.privateKey, bob.publicKeyStr, 'conv-1', 'alice', 'bob')
+    const recvKey = await deriveV2(bob.pair.privateKey, alice.publicKeyStr, 'conv-1', 'alice', 'bob')
+    const wrongConvKey = await deriveV2(bob.pair.privateKey, alice.publicKeyStr, 'conv-2', 'alice', 'bob')
+
+    const iv = globalThis.crypto.getRandomValues(new Uint8Array(12))
+    const aad = enc.encode('conv-1|alice')
+    const cipher = await globalThis.crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv, additionalData: aad },
+      sendKey,
+      enc.encode('HKDF + AAD secret'),
+    )
+
+    const plain = await globalThis.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv, additionalData: aad },
+      recvKey,
+      cipher,
+    )
+    expect(new TextDecoder().decode(plain)).toBe('HKDF + AAD secret')
+
+    // Wrong AAD (replayed to another conversation) must fail
+    await expect(
+      globalThis.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv, additionalData: enc.encode('conv-2|alice') },
+        recvKey,
+        cipher,
+      ),
+    ).rejects.toThrow()
+
+    // Wrong conversation HKDF salt must fail
+    await expect(
+      globalThis.crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aad }, wrongConvKey, cipher),
+    ).rejects.toThrow()
   })
 })

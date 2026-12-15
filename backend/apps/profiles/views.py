@@ -147,3 +147,117 @@ class CoverUploadView(APIView):
             data=OwnProfileSerializer(profile).data,
             message='Cover image removed successfully.',
         )
+
+
+class CreatorAnalyticsView(APIView):
+    """Return real creator analytics aggregated from posts, reels, and profile counts."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=['Profiles'])
+    def get(self, request):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.posts.models import Post
+        from apps.reels.models import Reel
+
+        range_key = request.query_params.get('range', '7d')
+        days_map = {'7d': 7, '30d': 30, '90d': 90}
+        days = days_map.get(range_key, 7)
+        if range_key not in days_map:
+            range_key = '7d'
+
+        now = timezone.now()
+        since = now - timedelta(days=days)
+
+        profile = get_or_create_profile(request.user)
+        posts = list(
+            Post.objects.filter(user=request.user, is_deleted=False, created_at__gte=since)
+        )
+        reels = list(
+            Reel.objects.filter(user=request.user, is_deleted=False, created_at__gte=since)
+        )
+
+        total_likes = sum(p.likes_count for p in posts) + sum(r.likes_count for r in reels)
+        total_comments = sum(p.comments_count for p in posts) + sum(r.comments_count for r in reels)
+        total_shares = sum(p.shares_count for p in posts) + sum(r.shares_count for r in reels)
+        total_saves = sum(p.saves_count for p in posts) + sum(r.saves_count for r in reels)
+        total_reel_views = sum(r.views_count for r in reels)
+        total_interactions = total_likes + total_comments + total_shares + total_saves
+        engagement_rate = (
+            round((total_interactions / total_reel_views) * 100, 2)
+            if total_reel_views > 0
+            else None
+        )
+
+        bucket_count = 7 if days == 7 else 4 if days == 30 else 3
+        bucket_days = days / bucket_count
+        series = []
+        for idx in range(bucket_count):
+            b_start = since + timedelta(days=idx * bucket_days)
+            b_end = since + timedelta(days=(idx + 1) * bucket_days)
+            b_posts = [p for p in posts if b_start <= p.created_at < b_end]
+            b_reels = [r for r in reels if b_start <= r.created_at < b_end]
+            b_views = sum(r.views_count for r in b_reels)
+            b_eng = (
+                sum(p.likes_count + p.comments_count + p.shares_count for p in b_posts)
+                + sum(r.likes_count + r.comments_count + r.shares_count for r in b_reels)
+            )
+            series.append(
+                {
+                    'label': b_start.strftime('%b %d'),
+                    'views': b_views,
+                    'engagement': b_eng,
+                }
+            )
+
+        top_items = []
+        for p in posts:
+            eng = p.likes_count + p.comments_count + p.shares_count
+            top_items.append(
+                {
+                    'id': str(p.id),
+                    'title': (p.content[:50] + '...') if len(p.content) > 50 else (p.content or 'Post'),
+                    'type': 'Post',
+                    'views': None,
+                    'likes': p.likes_count,
+                    'comments': p.comments_count,
+                    'shares': p.shares_count,
+                    'engagement': eng,
+                }
+            )
+        for r in reels:
+            eng = r.likes_count + r.comments_count + r.shares_count
+            top_items.append(
+                {
+                    'id': str(r.id),
+                    'title': r.title or (r.caption[:50] if r.caption else 'Reel'),
+                    'type': 'Reel',
+                    'views': r.views_count,
+                    'likes': r.likes_count,
+                    'comments': r.comments_count,
+                    'shares': r.shares_count,
+                    'engagement': eng,
+                }
+            )
+        top_items.sort(key=lambda item: item['engagement'], reverse=True)
+
+        return success_response(
+            data={
+                'range': range_key,
+                'followers_count': profile.followers_count,
+                'posts_count': len(posts),
+                'reels_count': len(reels),
+                'total_likes': total_likes,
+                'total_comments': total_comments,
+                'total_shares': total_shares,
+                'total_saves': total_saves,
+                'total_reel_views': total_reel_views,
+                'engagement_rate': engagement_rate,
+                'profile_views': None,
+                'post_reach': None,
+                'series': series,
+                'top_content': top_items[:10],
+            },
+            message='Creator analytics retrieved successfully.',
+        )

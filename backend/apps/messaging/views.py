@@ -277,6 +277,7 @@ class MessageDetailView(APIView):
             message=message,
             actor=request.user,
             content=serializer.validated_data['content'],
+            encryption_iv=serializer.validated_data.get('encryption_iv', ''),
         )
         return success_response(
             data=MessageSerializer(updated).data,

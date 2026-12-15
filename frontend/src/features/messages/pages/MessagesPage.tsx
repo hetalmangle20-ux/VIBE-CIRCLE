@@ -131,7 +131,12 @@ export function MessagesPage() {
       await Promise.all(
         list.map(async (m) => {
           if (m.is_encrypted && m.encryption_iv && m.content) {
-            const plain = await decryptDirectMessage(user.id, peerKey, m.content, m.encryption_iv)
+            const recipientId = m.sender.id === user.id ? peerId : user.id
+            const plain = await decryptDirectMessage(user.id, peerKey, m.content, m.encryption_iv, {
+              conversationId: convId,
+              senderId: m.sender.id,
+              recipientId,
+            })
             if (plain !== null) {
               updates[m.id] = plain
             }
@@ -290,16 +295,39 @@ export function MessagesPage() {
       let encryptionIv = ''
 
       const peerId = getPeerUserId(activeConversation)
-      if (plaintext && peerId && user?.id && hasDeviceKey) {
-        const peerKey = await getCachedPeerKey(peerId)
-        if (peerKey) {
-          const encrypted = await encryptDirectMessage(user.id, peerKey, plaintext)
-          if (encrypted) {
-            sendContent = encrypted.content
-            isEncrypted = true
-            encryptionIv = encrypted.encryption_iv
-          }
+      const isDirect = activeConversation.type === 'direct'
+      const browserCryptoReady =
+        typeof globalThis !== 'undefined' &&
+        Boolean(globalThis.crypto?.subtle) &&
+        typeof indexedDB !== 'undefined'
+
+      if (isDirect && plaintext && browserCryptoReady) {
+        if (!user?.id || !hasDeviceKey) {
+          setUnlockModalOpen(true)
+          showToast('Unlock your encryption key on this device before sending messages.', {
+            variant: 'error',
+          })
+          return
         }
+        const peerKey = peerId ? await getCachedPeerKey(peerId) : null
+        if (!peerKey || !peerId) {
+          showToast(
+            'Recipient has not enabled end-to-end encryption yet. Message was not sent.',
+            { variant: 'error' },
+          )
+          return
+        }
+        const encrypted = await encryptDirectMessage(user.id, peerKey, plaintext, {
+          conversationId: activeConversation.id,
+          recipientId: peerId,
+        })
+        if (!encrypted) {
+          showToast('Encryption failed. Message was not sent.', { variant: 'error' })
+          return
+        }
+        sendContent = encrypted.content
+        isEncrypted = true
+        encryptionIv = encrypted.encryption_iv
       }
 
       const sent = await messagingService.sendMessage(activeConversation.id, {
@@ -512,8 +540,16 @@ export function MessagesPage() {
                       {getConversationMeta(activeConversation).name}
                     </p>
                     <p className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-                      <Lock className="h-3 w-3 text-[var(--accent-secondary)]" />
-                      <span>End-to-end encrypted · Synced via REST polling</span>
+                      {activeConversation.type === 'direct' && hasDeviceKey ? (
+                        <>
+                          <Lock className="h-3 w-3 text-[var(--accent-secondary)]" />
+                          <span>End-to-end encrypted · Synced via REST polling</span>
+                        </>
+                      ) : activeConversation.type === 'group' ? (
+                        <span>Group chat (not E2EE) · Synced via REST polling</span>
+                      ) : (
+                        <span>Locked on this device · Synced via REST polling</span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -584,6 +620,11 @@ export function MessagesPage() {
                                       '🔒 Encrypted message (unlock with your password to view)'
                                     : msg.content}
                                 </p>
+                              )}
+                              {!msg.is_encrypted && activeConversation.type === 'direct' && (
+                                <span className="mt-1 block text-[9px] opacity-70">
+                                  Unencrypted legacy message
+                                </span>
                               )}
                               {msg.attachments.map((att) => (
                                 <a

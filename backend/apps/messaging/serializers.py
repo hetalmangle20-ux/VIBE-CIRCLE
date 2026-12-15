@@ -224,9 +224,10 @@ class SendMessageSerializer(serializers.Serializer):
 
 
 class EditMessageSerializer(serializers.Serializer):
-    """Validates editing an existing text message."""
+    """Validates editing an existing text message (plaintext or E2EE)."""
 
     content = serializers.CharField(max_length=5000)
+    encryption_iv = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
 
 
 class ToggleReactionSerializer(serializers.Serializer):

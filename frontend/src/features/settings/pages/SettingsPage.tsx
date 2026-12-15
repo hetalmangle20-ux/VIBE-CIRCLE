@@ -172,12 +172,19 @@ export function SettingsPage() {
         confirm_password: passwords.confirm,
       })
       if (user?.id) {
-        await rewrapE2EEKeyWithNewPassword(user.id, passwords.current, passwords.next).catch(
-          () => {},
-        )
+        try {
+          await rewrapE2EEKeyWithNewPassword(user.id, passwords.current, passwords.next)
+        } catch {
+          setPasswords({ current: '', next: '', confirm: '' })
+          showToast(
+            'Password updated, but E2EE key rewrapping failed. Old password may be needed on new devices.',
+            { variant: 'error' },
+          )
+          return
+        }
       }
       setPasswords({ current: '', next: '', confirm: '' })
-      showToast('Password updated', { variant: 'success' })
+      showToast('Password and encryption backup updated', { variant: 'success' })
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to change password.', {
         variant: 'error',

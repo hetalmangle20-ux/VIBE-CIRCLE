@@ -241,6 +241,44 @@ def remove_group_member(*, conversation: Conversation, actor_member: Conversatio
 
 
 @transaction.atomic
+def _validate_encrypted_payload(
+    *,
+    conversation: Conversation,
+    cleaned_content: str,
+    cleaned_iv: str,
+    exclude_message_id=None,
+) -> None:
+    """Validate base64 ciphertext (v1 or v2: prefix), 12-byte IV, and per-conversation IV uniqueness."""
+    if not cleaned_content:
+        raise exceptions.ValidationError({'content': ['Encrypted message content is required.']})
+    raw_b64 = cleaned_content[3:] if cleaned_content.startswith('v2:') else cleaned_content
+    try:
+        cipher_bytes = base64.b64decode(raw_b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise exceptions.ValidationError({'content': ['Encrypted content must be valid base64.']}) from exc
+    if len(cipher_bytes) < 16:
+        raise exceptions.ValidationError({'content': ['Encrypted content is too short to contain an auth tag.']})
+
+    if not cleaned_iv:
+        raise exceptions.ValidationError({'encryption_iv': ['encryption_iv is required for encrypted messages.']})
+    try:
+        iv_bytes = base64.b64decode(cleaned_iv, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise exceptions.ValidationError({'encryption_iv': ['encryption_iv must be valid base64.']}) from exc
+    if len(iv_bytes) != 12:
+        raise exceptions.ValidationError({'encryption_iv': ['encryption_iv must be 12 bytes (96-bit GCM IV).']})
+
+    dup_qs = Message.objects.filter(
+        conversation=conversation,
+        is_encrypted=True,
+        encryption_iv=cleaned_iv,
+    )
+    if exclude_message_id is not None:
+        dup_qs = dup_qs.exclude(id=exclude_message_id)
+    if dup_qs.exists():
+        raise exceptions.ValidationError({'encryption_iv': ['Duplicate encryption_iv is not permitted.']})
+
+
 def send_message(
     *,
     conversation: Conversation,
@@ -264,30 +302,11 @@ def send_message(
         raise exceptions.ValidationError({'content': ['Message content or at least one attachment is required.']})
 
     if is_encrypted:
-        if not cleaned_content:
-            raise exceptions.ValidationError({'content': ['Encrypted message content is required.']})
-        try:
-            cipher_bytes = base64.b64decode(cleaned_content, validate=True)
-        except (binascii.Error, ValueError) as exc:
-            raise exceptions.ValidationError({'content': ['Encrypted content must be valid base64.']}) from exc
-        if len(cipher_bytes) < 16:
-            raise exceptions.ValidationError({'content': ['Encrypted content is too short to contain an auth tag.']})
-
-        if not cleaned_iv:
-            raise exceptions.ValidationError({'encryption_iv': ['encryption_iv is required for encrypted messages.']})
-        try:
-            iv_bytes = base64.b64decode(cleaned_iv, validate=True)
-        except (binascii.Error, ValueError) as exc:
-            raise exceptions.ValidationError({'encryption_iv': ['encryption_iv must be valid base64.']}) from exc
-        if len(iv_bytes) != 12:
-            raise exceptions.ValidationError({'encryption_iv': ['encryption_iv must be 12 bytes (96-bit GCM IV).']})
-
-        if Message.objects.filter(
+        _validate_encrypted_payload(
             conversation=conversation,
-            is_encrypted=True,
-            encryption_iv=cleaned_iv,
-        ).exists():
-            raise exceptions.ValidationError({'encryption_iv': ['Duplicate encryption_iv is not permitted.']})
+            cleaned_content=cleaned_content,
+            cleaned_iv=cleaned_iv,
+        )
 
     if conversation.type == Conversation.TYPE_DIRECT:
         other_member = (
@@ -385,8 +404,8 @@ def send_message(
 
 
 @transaction.atomic
-def edit_message(*, message: Message, actor, content: str) -> Message:
-    """Edit own non-deleted text message."""
+def edit_message(*, message: Message, actor, content: str, encryption_iv: str = '') -> Message:
+    """Edit own non-deleted text message, enforcing fresh IVs on encrypted messages."""
     if message.sender_id != actor.id:
         raise exceptions.PermissionDenied('You can only edit your own messages.')
     if message.is_deleted_for_everyone:
@@ -396,10 +415,26 @@ def edit_message(*, message: Message, actor, content: str) -> Message:
     if not cleaned:
         raise exceptions.ValidationError({'content': ['Message content cannot be empty.']})
 
+    update_fields = ['content', 'is_edited', 'edited_at', 'updated_at']
+    if message.is_encrypted:
+        cleaned_iv = encryption_iv.strip()
+        if cleaned_iv == message.encryption_iv:
+            raise exceptions.ValidationError(
+                {'encryption_iv': ['Editing an encrypted message requires a fresh encryption_iv.']}
+            )
+        _validate_encrypted_payload(
+            conversation=message.conversation,
+            cleaned_content=cleaned,
+            cleaned_iv=cleaned_iv,
+            exclude_message_id=message.id,
+        )
+        message.encryption_iv = cleaned_iv
+        update_fields.append('encryption_iv')
+
     message.content = cleaned
     message.is_edited = True
     message.edited_at = timezone.now()
-    message.save(update_fields=['content', 'is_edited', 'edited_at', 'updated_at'])
+    message.save(update_fields=update_fields)
     return message
 
 
